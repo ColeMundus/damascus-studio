@@ -155,7 +155,7 @@ button:disabled{opacity:.33;cursor:default}
 <div id="track"><div id="ramp"></div><div id="handles"></div></div>
 <div class="row"><button id="addStop">＋ Add stop</button><button id="removeStop">Remove stop</button></div>
 <div class="row" id="swatches"><input type="color" id="picker" aria-label="Stop color"><input id="hex" aria-label="Hex color" spellcheck="false" maxlength="7"><label for="position">Position</label><input type="number" id="position" min="0" max="100" aria-label="Position in percent">%</div>
-<p>Drag a stop or enter its position. The left side sets the base tones. The right side colors the moving highlight.</p>
+<p>Drag a stop or enter its position. Colors run from one end of the reflection to the other. The tones around 20% set the base color.</p>
 <div class="row tools"><button id="reverse">Reverse colors</button><button id="swap">Swap layers</button></div>
 </div>
 <div id="foil" hidden></div>
@@ -288,7 +288,8 @@ void main(){
   // Pan the reflection across an optically shallow sheet. A periodic light
   // field makes the bands travel in one direction with no return jump.
   float t=sweep;
-  vec2 pos=uv*mix(1.38,1.,smoothstep(.5,1.45,res.x/res.y));
+  float sheetScale=mix(1.38,1.,smoothstep(.5,1.45,res.x/res.y));
+  vec2 pos=uv*sheetScale;
   vec2 axis=rot(radians(angle)+.39+.14*sin(t-.5))*vec2(1.,0.);
   vec2 side=vec2(-axis.y,axis.x);
   vec3 V=normalize(vec3(-pos,2.3));
@@ -313,16 +314,17 @@ void main(){
   float primary=bell((g-.054)/.19);
   float secondary=bell((x+.411)/(.087*sqrt(spread)))*(1.-smoothstep(1.5,3.,widthFactor));
   float reflected=bell((g+.028)/.049)+.72*secondary+.6*bell((g-.134)/.027);
-  // A broad, warm reflection over green metal. The dye also colors the
-  // specular flecks, keeping their hue close to the line beneath them.
-  float base=.135+.105*power*sin(travel*7.60456+.49*cos(5.*v+t));
-  float ramp=smoothstep(-.157,.169,g)*(1.-smoothstep(.171,.273,g));
-  float hue=mix(base,.16+.86*ramp,power*smoothstep(-.21,-.10,g)*(1.-smoothstep(.26,.32,g)));
-  hue+=.22*secondary*power;
-  vec3 pigment=dye(hue,lineStops,lineCount);
+  // The reflection travels along axis, but its colors run along side.
+  // Fit the ramp to the stripe's length through the center of the frame.
+  vec2 span=res*sheetScale/(size*max(abs(side),vec2(.0001)));
+  float hue=clamp(.5-1.09*v/min(span.x,span.y)+.09*sin(t-.8),0.,1.);
+  float base=.205+.04*power*sin(travel*7.60456+.49*cos(5.*v+t));
+  float mask=smoothstep(-.19,-.052,g)*(1.-smoothstep(.142,.27,g));
+  float foilMix=power*max(mask,.42*secondary);
+  vec3 pigment=mix(dye(base,lineStops,lineCount),dye(hue,lineStops,lineCount),foilMix);
   if(bgCount>1){
-   float bgHue=mix(.15+.12*power*sin(7.60456*travel+v*2.),hue,.92);
-   black=dye(bgHue,bgStops,bgCount)*(.94+.06*power*cos(travel*7.60456+v)+.035*reflected*power);
+   black=mix(dye(base,bgStops,bgCount),dye(hue,bgStops,bgCount),foilMix);
+   black*=.94+.06*power*cos(travel*7.60456+v)+.035*reflected*power;
   }
   float gloss=.69+.13*align*align+.09*bevel+.102*power*cos(15.20912*travel);
   gloss+=holo*(.18*primary+.24*reflected-.23*bell((g-.216)/.061));
@@ -621,7 +623,7 @@ function preset(name,line,bg,options={},positions){
  return {name,lines:ramp(line,positions),surface:ramp(bg),settings:{...defaults,...options},offset:[0,0]};
 }
 const presets=[
- preset('Acid','04e03b 24fc06 d1ff04 ffe005 ff6905 ff1703','020303',{},[0,28,50,59,79,98]),
+ preset('Acid','087cff 04e337 25fb06 bcfb04 ffe305 ff9005 e95102','020303',{},[0,16,30,48,59,77,100]),
  preset('Warzone','da052c ff1644 fe0065 ff2544 ff4521','112287 233bb4 0830cb 411499 201578',{thickness:1.1,spread:1.45}),
  preset('Obsidian','060709 0b0b11 120d1c','313233 394356 17506a 524788 773955 504039',{spread:1.9,holo:1.05}),
  preset('Holo White','ffc0c1 fffbc0 92ffe8 9dc9ff eec4ff ffa8a1','d8dbe1 d5d7e2 e4dff2 d4e7ed',{spread:1.8,thickness:1.25}),
@@ -674,7 +676,16 @@ function checked(obj){
 const storageKey='damascus-studio-v1';
 try{
  const saved=JSON.parse(localStorage.getItem(storageKey));
- if(saved){base=checked(saved.base);apply(checked(saved.active));library=saved.library.map(checked)}
+ if(saved){
+  base=checked(saved.base);
+  const active=checked(saved.active);
+  // Upgrade the old built-in Acid ramp without touching edited stops or saved copies.
+  const oldAcid=ramp('04e03b 24fc06 d1ff04 ffe005 ff6905 ff1703',[0,28,50,59,79,98]);
+  for(const theme of [base,active]){
+   if(theme.name==='Acid'&&JSON.stringify(theme.lines)===JSON.stringify(oldAcid))theme.lines=clone(presets[0].lines);
+  }
+  apply(active);library=saved.library.map(checked);
+ }
  else {
   const old=JSON.parse(localStorage.getItem('acid-flow-v1'));
   if(old)apply(checked({...base,settings:{...defaults,...old.settings},offset:old.offset}));

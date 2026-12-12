@@ -1,7 +1,7 @@
 <h1 align="center">Damascus Studio</h1>
 <p align="center">Design fluid wallpapers with shifting metallic color, then render a still or a seamless loop.</p>
 
-[![Animated green contours with a warm foil reflection](previews/flow.webp)](https://colemundus.github.io/damascus-studio/)
+[![Green contours with a moving band of foil that shifts from blue to deep orange](previews/flow.webp)](https://colemundus.github.io/damascus-studio/#preset=acid)
 
 <p align="center"><a href="https://colemundus.github.io/damascus-studio/"><strong>Open the editor ↗</strong></a>　·　<a href="https://colemundus.github.io/damascus-studio/?clean">View animation</a></p>
 
@@ -22,7 +22,7 @@ Click a preview to open its preset.
 ## Make it yours
 
 - **Image** · Choose a photo and pick a lead color. Try the original tones, a dark background, or a light one. Images stay on your device.
-- **Colors** · Build separate gradients for the lines and background. Drag stops, enter hex colors, or swap the two layers.
+- **Colors** · Set separate gradients for the lines and background. Colors run along the reflection, perpendicular to its motion. Drag stops or enter hex colors to tune each end.
 - **Foil** · Adjust the width, intensity, angle, grain, spacing, and speed of the moving reflection.
 - **Motion** · Change the pattern, line weight, and flow. Set flow speed to zero to let the light move over a still design.
 - **Export** · Save a PNG or render an MP4. For a seamless loop at the default speeds, choose 52 seconds.
