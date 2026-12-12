@@ -275,8 +275,14 @@ vec3 random3(vec2 cell){
 vec3 foilColor(vec3 a,float hue,float amount,float row){
  float n=float(textureSize(gradients,0).x);
  vec3 b=texture(gradients,vec2((.5+hue*(n-1.))/n,row)).rgb;
- // Let light from both pigments carry into the fade without a dark border.
- return mix(mix(a,b,amount),sqrt(mix(a*a,b*b,amount)),.55);
+ // Approximate linear-light mixing to keep the edges luminous.
+ return sqrt(mix(a*a,b*b,amount));
+}
+vec3 highlight(vec3 color,float light){
+ // Limit only the extra light. Zero reflection always returns the base dye.
+ float peak=max(color.r,max(color.g,color.b));
+ float room=max(0.,1.-peak);
+ return color*(1.+light*room/max(room+peak*light,.00001));
 }
 // Distance to the edge of the frame along a ray. Blend the two possible
 // intersections smoothly near corners so a rotating band has no sharp kink.
@@ -328,7 +334,7 @@ void main(){
   vec3 dust=random3(floor(px));
   float grain=dust.x-.5;
   float power=1.-exp(-holo*3.);
-  // Compress the tails of overlapping bands to keep the periodic seam dark.
+  // Ease overlapping reflections back to the base at the repeat boundary.
   float widthFactor=spread*frequency;
   float softLimit=max(0.,widthFactor-1.)*pow(abs(localX)/.76,4.);
   float g=.04+localX*(1.+softLimit)/widthFactor+.008*bevel+.003*grain*sparkle*power;
@@ -351,27 +357,19 @@ void main(){
   float hue=mix(straight,start/(start+end),smoothstep(0.,.36,min(rate.x,rate.y)/max(rate.x,rate.y)));
   hue+=hue*(1.-hue)*(.14*sin(t-.8)-.18*(1.-primary));
   float foilMix=power*mix(primary,1.,.25*secondary);
-  vec3 pigment=foilColor(lineBase,hue,foilMix,.25);
   if(bgFoil){
-   black=foilColor(bgBase,hue,foilMix,.75);
-   black*=1.+foilMix*(.06*cos(travel*7.60456+v)-.06+.035*reflected);
+   black=highlight(foilColor(bgBase,hue,foilMix,.75),.035*foilMix*reflected);
   }
-  float gloss=.69+.13*align*align+.09*bevel+.102*power*cos(15.20912*travel);
-  gloss+=holo*(.18*primary+.19*reflected-.085*bell((g-.265)/.135));
+  if(!lineFoil){frag=vec4(mix(black,lineBase,band),1.);return;}
+  vec3 pigment=foilColor(lineBase,hue,foilMix,.25);
   float shoulder=bell((bevel-.49+.29*sin(7.60456*travel))/.28);
   float flash=bell((g+.029)/.031)+.45*bell((g-.11)/.025);
-  // Foil texture modulates the pigment's reflectance. No additive point lights.
-  float light=.22+.29*primary+.31*reflected+.16*focus;
+  // Grain and bevel modulate the reflected light, never the base color.
   float ripple=cos(2.*t+6.2831853*dust.y);
-  float textureGain=sparkle*power*light*(.105*grain+.038*ripple*dust.z);
-  gloss+=textureGain;
-  float polish=holo*(.14*flash*focus+.16*reflected*shoulder);
-  vec3 ink=pigment*mix(1.,gloss+polish,power);
-  // Roll off the brightest reflections without washing out the dye.
-  float peak=max(ink.r,max(ink.g,ink.b));
-  if(peak>.91)ink*=(.91+.09*(1.-exp(-11.11*(peak-.91))))/peak;
-  ink=mix(lineBase,ink,smoothstep(0.,.32,foilMix));
-  frag=vec4(mix(black,lineFoil?clamp(ink,0.,1.):lineBase,band),1.);
+  float grainGain=1.+sparkle*(.32*grain+.08*ripple*dust.z);
+  float gloss=.055*primary+.19*reflected+.14*flash*focus+.16*reflected*shoulder;
+  vec3 ink=highlight(pigment,foilMix*holo*gloss*grainGain);
+  frag=vec4(mix(black,ink,band),1.);
 }
 </script>
 <script>
