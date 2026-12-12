@@ -5,6 +5,21 @@
 <meta name="theme-color" content="#040505">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6'/%3E%3Cpath d='M4 14Q9 0 17 5T13 19T4 14M8 14Q11 5 15 9T8 14' stroke='%23bcff42' fill='none'/%3E%3C/svg%3E">
 <title>Damascus Studio</title>
+<meta name="description" content="Customize flowing metallic wallpapers in your browser. Pick a palette or use your own image, then export a PNG or seamless MP4.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Damascus Studio">
+<meta property="og:title" content="Damascus Studio">
+<meta property="og:description" content="Open this live wallpaper in Damascus Studio. Edit its colors, foil and motion, then render a still or seamless loop.">
+<meta property="og:url" content="https://colemundus.github.io/damascus-studio/">
+<meta property="og:image" content="https://colemundus.github.io/damascus-studio/previews/studio.jpg">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A selection of fluid metallic wallpaper patterns">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Damascus Studio">
+<meta name="twitter:image" content="https://colemundus.github.io/damascus-studio/previews/studio.jpg">
+<meta name="twitter:image:alt" content="A selection of fluid metallic wallpaper patterns">
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#040505;color:#fafafa;font:14px system-ui;overflow:hidden}
@@ -99,12 +114,35 @@ button:disabled{opacity:.33;cursor:default}
 #github{color:#bcc3b8;display:grid;place-items:center;width:36px;height:40px}#github:hover{color:white}
 #videoOptions p{font-size:12px;color:#c0c8bc}#progress{width:100%;accent-color:#bcfa67;margin:16px 0}#stopRender{margin:auto;padding:0 12px;background:#ffffff16}
 #renderBox::backdrop{background:#080908e8}
+#share{margin-left:auto;gap:5px;background:#c3ff5810;padding:0 9px}
+#share svg{width:15px}
+#shareFallback{width:100%;padding:8px;border-radius:8px;background:#20231e;border:1px solid #64716a}
+#tabs button{font-size:12px}
+#tabs button:first-child{flex:1.2}
+#dropImage{width:100%;margin:12px 0 8px;border:1px dashed #87957c88;border-radius:15px;flex-direction:column;gap:7px;font-size:14px;min-height:108px;padding:10px;background:#20251e;color:#cff894}
+#dropImage:hover,#dropImage.over{border-color:#bdf659;background:#293422}
+#dropImage small{color:#b8c1b5}
+#photo{display:block;max-width:100%;max-height:110px;border-radius:8px;object-fit:contain}
+#palette{display:flex;gap:7px;margin:8px 3px 16px}
+#palette button{min-width:0;min-height:37px;flex:1;border-radius:11px;box-shadow:inset 0 0 0 1px #ffffff26}
+#palette button[aria-pressed=true]{outline:2px solid #fff;outline-offset:2px}
+#palette button:hover{transform:translateY(-2px)}
+#imageActions button{margin-top:5px}
+#imageMode{margin:10px 0}
+#imageMode button{font-size:12px}
+#imageError{color:#ffc2af}
+#dock nav{padding:5px}
+#dock nav strong{font-size:14px;padding-right:9px}
+#dock nav button{min-width:38px}
+@media(max-width:392px){#dock nav strong{font-size:0;gap:0}}
+@media(max-width:346px){#tuning header{font-size:15px}#dock nav button{min-width:35px}#tabs button{font-size:11px}}
 </style>
 <dialog id="renderBox"><header>Rendering video</header><p id="counter"></p><progress id="progress" max="1"></progress><button id="stopRender">Cancel</button></dialog>
 <div id="dock">
 <section id="tuning" hidden>
-<header>Damascus Studio<button id="dismiss" aria-label="Close editor">✕</button></header>
-<div id="tabs" class="seg"><button data-view="themes">Themes</button><button data-view="colors">Colors</button><button data-view="foil">Foil</button><button data-view="motion">Motion</button></div>
+<header>Damascus Studio<button id="share" title="Copy a link to this design"><svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7 .1l4-4a5 5 0 0 0-7-7L11.5 5M14 11a5 5 0 0 0-7-.1l-4 4a5 5 0 0 0 7 7l2.5-2.9"/></svg>Copy link</button><button id="dismiss" aria-label="Close editor">✕</button></header>
+<input id="shareFallback" hidden readonly aria-label="Theme link">
+<div id="tabs" class="seg"><button data-view="themes">Themes</button><button data-view="imageTheme">Image</button><button data-view="colors">Colors</button><button data-view="foil">Foil</button><button data-view="motion">Motion</button></div>
 <div id="pages">
 <div id="themes">
 <h3>Damascus</h3><div class="grid" id="collection"></div>
@@ -112,6 +150,19 @@ button:disabled{opacity:.33;cursor:default}
 <div class="row"><h3>My themes</h3><button id="import">Import JSON</button></div>
 <input type="file" accept=".json,application/json" id="file" hidden>
 <div id="library"></div>
+</div>
+<div id="imageTheme" hidden>
+<h3>Image to theme</h3>
+<input id="photoInput" type="file" accept="image/png,image/jpeg,image/webp,image/avif,image/gif,image/bmp" hidden>
+<button id="dropImage"><img id="photo" alt="Selected image" hidden><span id="photoLabel">Choose an image</span><small>or drop a photo here</small></button>
+<p>Your image stays on this device. Shared links contain theme settings, never the image.</p>
+<div id="imageError" role="alert"></div>
+<div id="imageSettings" hidden>
+<h3>Choose a lead color</h3>
+<div id="palette"></div>
+<div class="seg" id="imageMode"><button data-style="source">Source</button><button data-style="dark">Dark</button><button data-style="light">Light</button></div>
+<div class="row tools" id="imageActions"><button id="undoImage">Restore previous</button><button id="editImage">Edit colors →</button></div>
+</div>
 </div>
 <div id="colors" hidden>
 <div class="seg" id="layers"><button id="lines">Lines</button><button id="surface">Background</button></div>
@@ -156,6 +207,7 @@ button:disabled{opacity:.33;cursor:default}
 <button id="adjust" aria-controls="tuning" aria-expanded="false" title="Open editor (A)" aria-label="Open editor"><svg viewBox="0 0 24 24"><path d="M3 7h3m5 0h10M3 17h10m5 0h3"/><circle cx="8.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/></svg></button>
 <button id="download" aria-controls="export" aria-expanded="false" title="Export (S)" aria-label="Export"><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg></button>
 <button id="full" title="Fullscreen (F)" aria-label="Fullscreen"><svg viewBox="0 0 24 24"><path d="M3 9V4h5m8 0h5v5m0 6v5h-5M8 20H3v-5"/></svg></button>
+<button id="hideDock" title="Hide controls (H). Tap the wallpaper to restore." aria-label="Hide controls"><svg viewBox="0 0 24 24"><path d="M3 3l18 18M10 5.3A11 11 0 0 1 22 12a16 16 0 0 1-3 4M6 6.5A16 16 0 0 0 2 12c4 7 10 9 15.5 5.5M10 10a3 3 0 0 0 4 4"/></svg></button>
 <a id="github" title="View source on GitHub" aria-label="View source on GitHub" href="https://github.com/ColeMundus/damascus-studio" target="_blank" rel="noopener"><svg viewBox="0 0 24 24"><path d="M9 22v-4c-4 1-4-2-6-2m12 6v-4c0-1-.3-1.6-1-2 3.4-.4 6-2 6-6 0-1.5-.5-2.7-1.5-3.6.4-1 .4-2.4 0-3.4-1.2 0-2.5.5-3.7 1.3a12 12 0 0 0-5.6 0C8 3.5 6.7 3 5.5 3c-.4 1-.4 2.4 0 3.4C4.5 7.3 4 8.5 4 10c0 4 2.6 5.6 6 6-.7.4-1 1-1 2"/></svg></a></nav>
 </div>
 <script id="fragment" type="x-shader/x-fragment">#version 300 es
@@ -164,7 +216,7 @@ uniform highp sampler2D field;
 uniform vec2 res, offset, origin;
 uniform vec4 lineStops[10],bgStops[10];
 uniform int lineCount,bgCount;
-uniform float spread,angle;
+uniform float spread,angle,frequency;
 uniform float phase, sweep, zoom, thickness, holo, sparkle, flow;
 out vec4 frag;
 // Catmull-Rom interpolation gives continuous tangents even in flat spots.
@@ -256,7 +308,8 @@ void main(){
   vec3 V=normalize(vec3(-pos,2.3));
   float v=dot(pos,side);
   float bend=.024*sin(4.*v+t)+.009*cos(8.*v-2.*t);
-  float travel=dot(-V.xy,axis)*2.3+bend+.263*t;
+  // Keep the band travel speed stable when changing the spacing.
+  float travel=(dot(-V.xy,axis)*2.3+bend)*frequency+.263*t;
   float x=(fract((travel-.18)/1.6524777358+.5)-.5)*1.6524777358;
   float edge=clamp(u/max(radius,.00001),-1.,1.);
   float align=dot(normal,axis);
@@ -265,10 +318,14 @@ void main(){
   vec3 dust=random3(floor(px));
   float grain=dust.x-.5;
   float power=1.-exp(-holo*3.);
-  float g=.04+(x-.04)/spread+.008*bevel+.003*grain*sparkle*power;
+  // Compress the tails of overlapping bands to keep the periodic seam dark.
+  float widthFactor=spread*frequency;
+  float localX=x-.04;
+  float softLimit=max(0.,widthFactor-1.)*pow(abs(localX)/.76,4.);
+  float g=.04+localX*(1.+softLimit)/widthFactor+.008*bevel+.003*grain*sparkle*power;
   float focus=bell((v-.32*sin(t+.7))/.69);
   float primary=bell((g-.054)/.19);
-  float secondary=bell((x+.411)/(.087*sqrt(spread)));
+  float secondary=bell((x+.411)/(.087*sqrt(spread)))*(1.-smoothstep(1.5,3.,widthFactor));
   float reflected=bell((g+.028)/.049)+.72*secondary+.6*bell((g-.134)/.027);
   // A broad, warm reflection over green metal. The dye also colors the
   // specular flecks, keeping their hue close to the line beneath them.
@@ -329,6 +386,203 @@ If you want to offset all timestamps of a track such that the first one is zero,
 
 </script>
 <script>
+/*! Material Color Utilities 0.4.0, Copyright 2021 Google LLC.
+Bundled and minified for this local editor. Licensed under Apache 2.0.
+
+                                 Apache License
+                           Version 2.0, January 2004
+                        http://www.apache.org/licenses/
+
+   TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION
+
+   1. Definitions.
+
+      "License" shall mean the terms and conditions for use, reproduction,
+      and distribution as defined by Sections 1 through 9 of this document.
+
+      "Licensor" shall mean the copyright owner or entity authorized by
+      the copyright owner that is granting the License.
+
+      "Legal Entity" shall mean the union of the acting entity and all
+      other entities that control, are controlled by, or are under common
+      control with that entity. For the purposes of this definition,
+      "control" means (i) the power, direct or indirect, to cause the
+      direction or management of such entity, whether by contract or
+      otherwise, or (ii) ownership of fifty percent (50%) or more of the
+      outstanding shares, or (iii) beneficial ownership of such entity.
+
+      "You" (or "Your") shall mean an individual or Legal Entity
+      exercising permissions granted by this License.
+
+      "Source" form shall mean the preferred form for making modifications,
+      including but not limited to software source code, documentation
+      source, and configuration files.
+
+      "Object" form shall mean any form resulting from mechanical
+      transformation or translation of a Source form, including but
+      not limited to compiled object code, generated documentation,
+      and conversions to other media types.
+
+      "Work" shall mean the work of authorship, whether in Source or
+      Object form, made available under the License, as indicated by a
+      copyright notice that is included in or attached to the work
+      (an example is provided in the Appendix below).
+
+      "Derivative Works" shall mean any work, whether in Source or Object
+      form, that is based on (or derived from) the Work and for which the
+      editorial revisions, annotations, elaborations, or other modifications
+      represent, as a whole, an original work of authorship. For the purposes
+      of this License, Derivative Works shall not include works that remain
+      separable from, or merely link (or bind by name) to the interfaces of,
+      the Work and Derivative Works thereof.
+
+      "Contribution" shall mean any work of authorship, including
+      the original version of the Work and any modifications or additions
+      to that Work or Derivative Works thereof, that is intentionally
+      submitted to Licensor for inclusion in the Work by the copyright owner
+      or by an individual or Legal Entity authorized to submit on behalf of
+      the copyright owner. For the purposes of this definition, "submitted"
+      means any form of electronic, verbal, or written communication sent
+      to the Licensor or its representatives, including but not limited to
+      communication on electronic mailing lists, source code control systems,
+      and issue tracking systems that are managed by, or on behalf of, the
+      Licensor for the purpose of discussing and improving the Work, but
+      excluding communication that is conspicuously marked or otherwise
+      designated in writing by the copyright owner as "Not a Contribution."
+
+      "Contributor" shall mean Licensor and any individual or Legal Entity
+      on behalf of whom a Contribution has been received by Licensor and
+      subsequently incorporated within the Work.
+
+   2. Grant of Copyright License. Subject to the terms and conditions of
+      this License, each Contributor hereby grants to You a perpetual,
+      worldwide, non-exclusive, no-charge, royalty-free, irrevocable
+      copyright license to reproduce, prepare Derivative Works of,
+      publicly display, publicly perform, sublicense, and distribute the
+      Work and such Derivative Works in Source or Object form.
+
+   3. Grant of Patent License. Subject to the terms and conditions of
+      this License, each Contributor hereby grants to You a perpetual,
+      worldwide, non-exclusive, no-charge, royalty-free, irrevocable
+      (except as stated in this section) patent license to make, have made,
+      use, offer to sell, sell, import, and otherwise transfer the Work,
+      where such license applies only to those patent claims licensable
+      by such Contributor that are necessarily infringed by their
+      Contribution(s) alone or by combination of their Contribution(s)
+      with the Work to which such Contribution(s) was submitted. If You
+      institute patent litigation against any entity (including a
+      cross-claim or counterclaim in a lawsuit) alleging that the Work
+      or a Contribution incorporated within the Work constitutes direct
+      or contributory patent infringement, then any patent licenses
+      granted to You under this License for that Work shall terminate
+      as of the date such litigation is filed.
+
+   4. Redistribution. You may reproduce and distribute copies of the
+      Work or Derivative Works thereof in any medium, with or without
+      modifications, and in Source or Object form, provided that You
+      meet the following conditions:
+
+      (a) You must give any other recipients of the Work or
+          Derivative Works a copy of this License; and
+
+      (b) You must cause any modified files to carry prominent notices
+          stating that You changed the files; and
+
+      (c) You must retain, in the Source form of any Derivative Works
+          that You distribute, all copyright, patent, trademark, and
+          attribution notices from the Source form of the Work,
+          excluding those notices that do not pertain to any part of
+          the Derivative Works; and
+
+      (d) If the Work includes a "NOTICE" text file as part of its
+          distribution, then any Derivative Works that You distribute must
+          include a readable copy of the attribution notices contained
+          within such NOTICE file, excluding those notices that do not
+          pertain to any part of the Derivative Works, in at least one
+          of the following places: within a NOTICE text file distributed
+          as part of the Derivative Works; within the Source form or
+          documentation, if provided along with the Derivative Works; or,
+          within a display generated by the Derivative Works, if and
+          wherever such third-party notices normally appear. The contents
+          of the NOTICE file are for informational purposes only and
+          do not modify the License. You may add Your own attribution
+          notices within Derivative Works that You distribute, alongside
+          or as an addendum to the NOTICE text from the Work, provided
+          that such additional attribution notices cannot be construed
+          as modifying the License.
+
+      You may add Your own copyright statement to Your modifications and
+      may provide additional or different license terms and conditions
+      for use, reproduction, or distribution of Your modifications, or
+      for any such Derivative Works as a whole, provided Your use,
+      reproduction, and distribution of the Work otherwise complies with
+      the conditions stated in this License.
+
+   5. Submission of Contributions. Unless You explicitly state otherwise,
+      any Contribution intentionally submitted for inclusion in the Work
+      by You to the Licensor shall be under the terms and conditions of
+      this License, without any additional terms or conditions.
+      Notwithstanding the above, nothing herein shall supersede or modify
+      the terms of any separate license agreement you may have executed
+      with Licensor regarding such Contributions.
+
+   6. Trademarks. This License does not grant permission to use the trade
+      names, trademarks, service marks, or product names of the Licensor,
+      except as required for reasonable and customary use in describing the
+      origin of the Work and reproducing the content of the NOTICE file.
+
+   7. Disclaimer of Warranty. Unless required by applicable law or
+      agreed to in writing, Licensor provides the Work (and each
+      Contributor provides its Contributions) on an "AS IS" BASIS,
+      WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or
+      implied, including, without limitation, any warranties or conditions
+      of TITLE, NON-INFRINGEMENT, MERCHANTABILITY, or FITNESS FOR A
+      PARTICULAR PURPOSE. You are solely responsible for determining the
+      appropriateness of using or redistributing the Work and assume any
+      risks associated with Your exercise of permissions under this License.
+
+   8. Limitation of Liability. In no event and under no legal theory,
+      whether in tort (including negligence), contract, or otherwise,
+      unless required by applicable law (such as deliberate and grossly
+      negligent acts) or agreed to in writing, shall any Contributor be
+      liable to You for damages, including any direct, indirect, special,
+      incidental, or consequential damages of any character arising as a
+      result of this License or out of the use or inability to use the
+      Work (including but not limited to damages for loss of goodwill,
+      work stoppage, computer failure or malfunction, or any and all
+      other commercial damages or losses), even if such Contributor
+      has been advised of the possibility of such damages.
+
+   9. Accepting Warranty or Additional Liability. While redistributing
+      the Work or Derivative Works thereof, You may choose to offer,
+      and charge a fee for, acceptance of support, warranty, indemnity,
+      or other liability obligations and/or rights consistent with this
+      License. However, in accepting such obligations, You may act only
+      on Your own behalf and on Your sole responsibility, not on behalf
+      of any other Contributor, and only if You agree to indemnify,
+      defend, and hold each Contributor harmless for any liability
+      incurred by, or claims asserted against, such Contributor by reason
+      of your accepting any such warranty or additional liability.
+
+   END OF TERMS AND CONDITIONS
+
+   Copyright 2021 Google LLC
+
+   Licensed under the Apache License, Version 2.0 (the "License");
+   you may not use this file except in compliance with the License.
+   You may obtain a copy of the License at
+
+       http://www.apache.org/licenses/LICENSE-2.0
+
+   Unless required by applicable law or agreed to in writing, software
+   distributed under the License is distributed on an "AS IS" BASIS,
+   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+   See the License for the specific language governing permissions and
+   limitations under the License.*/
+var MaterialColors=(()=>{var ut=Object.defineProperty;var Vt=Object.getOwnPropertyDescriptor;var jt=Object.getOwnPropertyNames;var Wt=Object.prototype.hasOwnProperty;var Yt=(o,t)=>{for(var s in t)ut(o,s,{get:t[s],enumerable:!0})},Xt=(o,t,s,r)=>{if(t&&typeof t=="object"||typeof t=="function")for(let n of jt(t))!Wt.call(o,n)&&n!==s&&ut(o,n,{get:()=>t[n],enumerable:!(r=Vt(t,n))||r.enumerable});return o};var Jt=o=>Xt(ut({},"__esModule",{value:!0}),o);var t0={};Yt(t0,{Hct:()=>J,QuantizerCelebi:()=>it,Score:()=>S,hexFromArgb:()=>St});function L(o){return o<0?-1:o===0?0:1}function pt(o,t,s){return(1-s)*o+s*t}function Lt(o,t,s){return s<o?o:s>t?t:s}function gt(o){return o=o%360,o<0&&(o=o+360),o}function st(o){return o=o%360,o<0&&(o=o+360),o}function zt(o,t){return 180-Math.abs(Math.abs(o-t)-180)}function $(o,t){let s=o[0]*t[0][0]+o[1]*t[0][1]+o[2]*t[0][2],r=o[0]*t[1][0]+o[1]*t[1][1]+o[2]*t[1][2],n=o[0]*t[2][0]+o[1]*t[2][1]+o[2]*t[2][2];return[s,r,n]}var Ot=[[.41233895,.35762064,.18051042],[.2126,.7152,.0722],[.01932141,.11916382,.95034478]],$t=[[3.2413774792388685,-1.5376652402851851,-.49885366846268053],[-.9691452513005321,1.8758853451067872,.04156585616912061],[.05562093689691305,-.20395524564742123,1.0571799111220335]],Mt=[95.047,100,108.883];function It(o,t,s){return(255<<24|(o&255)<<16|(t&255)<<8|s&255)>>>0}function dt(o){let t=V(o[0]),s=V(o[1]),r=V(o[2]);return It(t,s,r)}function yt(o){return o>>24&255}function j(o){return o>>16&255}function W(o){return o>>8&255}function Y(o){return o&255}function xt(o,t,s){let r=$t,n=r[0][0]*o+r[0][1]*t+r[0][2]*s,e=r[1][0]*o+r[1][1]*t+r[1][2]*s,a=r[2][0]*o+r[2][1]*t+r[2][2]*s,i=V(n),h=V(e),m=V(a);return It(i,h,m)}function Zt(o){let t=N(j(o)),s=N(W(o)),r=N(Y(o));return $([t,s,r],Ot)}function wt(o,t,s){let r=Mt,n=(o+16)/116,e=t/500+n,a=n-s/200,i=rt(e),h=rt(n),m=rt(a),c=i*r[0],u=h*r[1],M=m*r[2];return xt(c,u,M)}function Gt(o){let t=N(j(o)),s=N(W(o)),r=N(Y(o)),n=Ot,e=n[0][0]*t+n[0][1]*s+n[0][2]*r,a=n[1][0]*t+n[1][1]*s+n[1][2]*r,i=n[2][0]*t+n[2][1]*s+n[2][2]*r,h=Mt,m=e/h[0],c=a/h[1],u=i/h[2],M=Q(m),l=Q(c),I=Q(u),g=116*l-16,x=500*(M-l),A=200*(l-I);return[g,x,A]}function Pt(o){let t=X(o),s=V(t);return It(s,s,s)}function bt(o){let t=Zt(o)[1];return 116*Q(t/100)-16}function X(o){return 100*rt((o+16)/116)}function Ht(o){return Q(o/100)*116-16}function N(o){let t=o/255;return t<=.040449936?t/12.92*100:Math.pow((t+.055)/1.055,2.4)*100}function V(o){let t=o/100,s=0;return t<=.0031308?s=t*12.92:s=1.055*Math.pow(t,1/2.4)-.055,Lt(0,255,Math.round(s*255))}function Nt(){return Mt}function Q(o){let t=.008856451679035631,s=24389/27;return o>t?Math.pow(o,1/3):(s*o+16)/116}function rt(o){let t=.008856451679035631,s=24389/27,r=o*o*o;return r>t?r:(116*o-16)/s}var nt=class{fromInt(t){return Gt(t)}toInt(t){return wt(t[0],t[1],t[2])}distance(t,s){let r=t[0]-s[0],n=t[1]-s[1],e=t[2]-s[2];return r*r+n*n+e*e}};var Qt=10,Kt=3,ot=class{static quantize(t,s,r){let n=new Map,e=new Array,a=new Array,i=new nt,h=0;for(let f=0;f<t.length;f++){let d=t[f],F=n.get(d);F===void 0?(h++,e.push(i.fromInt(d)),a.push(d),n.set(d,1)):n.set(d,F+1)}let m=new Array;for(let f=0;f<h;f++){let d=a[f],F=n.get(d);F!==void 0&&(m[f]=F)}let c=Math.min(r,h);s.length>0&&(c=Math.min(c,s.length));let u=new Array;for(let f=0;f<s.length;f++)u.push(i.fromInt(s[f]));let M=c-u.length;if(s.length===0&&M>0)for(let f=0;f<M;f++){let d=Math.random()*100,F=Math.random()*201+-100,E=Math.random()*201+-100;u.push(new Array(d,F,E))}let l=new Array;for(let f=0;f<h;f++)l.push(Math.floor(Math.random()*c));let I=new Array;for(let f=0;f<c;f++){I.push(new Array);for(let d=0;d<c;d++)I[f].push(0)}let g=new Array;for(let f=0;f<c;f++){g.push(new Array);for(let d=0;d<c;d++)g[f].push(new At)}let x=new Array;for(let f=0;f<c;f++)x.push(0);for(let f=0;f<Qt;f++){for(let p=0;p<c;p++){for(let b=p+1;b<c;b++){let B=i.distance(u[p],u[b]);g[b][p].distance=B,g[b][p].index=p,g[p][b].distance=B,g[p][b].index=b}g[p].sort();for(let b=0;b<c;b++)I[p][b]=g[p][b].index}let d=0;for(let p=0;p<h;p++){let b=e[p],B=l[p],R=u[B],z=i.distance(b,R),w=z,H=-1;for(let T=0;T<c;T++){if(g[B][T].distance>=4*z)continue;let k=i.distance(b,u[T]);k<w&&(w=k,H=T)}H!==-1&&Math.abs(Math.sqrt(w)-Math.sqrt(z))>Kt&&(d++,l[p]=H)}if(d===0&&f!==0)break;let F=new Array(c).fill(0),E=new Array(c).fill(0),D=new Array(c).fill(0);for(let p=0;p<c;p++)x[p]=0;for(let p=0;p<h;p++){let b=l[p],B=e[p],R=m[p];x[b]+=R,F[b]+=B[0]*R,E[b]+=B[1]*R,D[b]+=B[2]*R}for(let p=0;p<c;p++){let b=x[p];if(b===0){u[p]=[0,0,0];continue}let B=F[p]/b,R=E[p]/b,z=D[p]/b;u[p]=[B,R,z]}}let A=new Map;for(let f=0;f<c;f++){let d=x[f];if(d===0)continue;let F=i.toInt(u[f]);A.has(F)||A.set(F,d)}return A}},At=class{constructor(){this.distance=-1,this.index=-1}};var et=class{static quantize(t){let s=new Map;for(let r=0;r<t.length;r++){let n=t[r];yt(n)<255||s.set(n,(s.get(n)??0)+1)}return s}};var at=5,G=33,K=35937,O={RED:"red",GREEN:"green",BLUE:"blue"},ct=class{constructor(t=[],s=[],r=[],n=[],e=[],a=[]){this.weights=t,this.momentsR=s,this.momentsG=r,this.momentsB=n,this.moments=e,this.cubes=a}quantize(t,s){this.constructHistogram(t),this.computeMoments();let r=this.createBoxes(s);return this.createResult(r.resultCount)}constructHistogram(t){this.weights=Array.from({length:K}).fill(0),this.momentsR=Array.from({length:K}).fill(0),this.momentsG=Array.from({length:K}).fill(0),this.momentsB=Array.from({length:K}).fill(0),this.moments=Array.from({length:K}).fill(0);let s=et.quantize(t);for(let[r,n]of s.entries()){let e=j(r),a=W(r),i=Y(r),h=8-at,m=(e>>h)+1,c=(a>>h)+1,u=(i>>h)+1,M=this.getIndex(m,c,u);this.weights[M]=(this.weights[M]??0)+n,this.momentsR[M]+=n*e,this.momentsG[M]+=n*a,this.momentsB[M]+=n*i,this.moments[M]+=n*(e*e+a*a+i*i)}}computeMoments(){for(let t=1;t<G;t++){let s=Array.from({length:G}).fill(0),r=Array.from({length:G}).fill(0),n=Array.from({length:G}).fill(0),e=Array.from({length:G}).fill(0),a=Array.from({length:G}).fill(0);for(let i=1;i<G;i++){let h=0,m=0,c=0,u=0,M=0;for(let l=1;l<G;l++){let I=this.getIndex(t,i,l);h+=this.weights[I],m+=this.momentsR[I],c+=this.momentsG[I],u+=this.momentsB[I],M+=this.moments[I],s[l]+=h,r[l]+=m,n[l]+=c,e[l]+=u,a[l]+=M;let g=this.getIndex(t-1,i,l);this.weights[I]=this.weights[g]+s[l],this.momentsR[I]=this.momentsR[g]+r[l],this.momentsG[I]=this.momentsG[g]+n[l],this.momentsB[I]=this.momentsB[g]+e[l],this.moments[I]=this.moments[g]+a[l]}}}}createBoxes(t){this.cubes=Array.from({length:t}).fill(0).map(()=>new Rt);let s=Array.from({length:t}).fill(0);this.cubes[0].r0=0,this.cubes[0].g0=0,this.cubes[0].b0=0,this.cubes[0].r1=G-1,this.cubes[0].g1=G-1,this.cubes[0].b1=G-1;let r=t,n=0;for(let e=1;e<t;e++){this.cut(this.cubes[n],this.cubes[e])?(s[n]=this.cubes[n].vol>1?this.variance(this.cubes[n]):0,s[e]=this.cubes[e].vol>1?this.variance(this.cubes[e]):0):(s[n]=0,e--),n=0;let a=s[0];for(let i=1;i<=e;i++)s[i]>a&&(a=s[i],n=i);if(a<=0){r=e+1;break}}return new Ft(t,r)}createResult(t){let s=[];for(let r=0;r<t;++r){let n=this.cubes[r],e=this.volume(n,this.weights);if(e>0){let a=Math.round(this.volume(n,this.momentsR)/e),i=Math.round(this.volume(n,this.momentsG)/e),h=Math.round(this.volume(n,this.momentsB)/e),m=255<<24|(a&255)<<16|(i&255)<<8|h&255;s.push(m)}}return s}variance(t){let s=this.volume(t,this.momentsR),r=this.volume(t,this.momentsG),n=this.volume(t,this.momentsB),e=this.moments[this.getIndex(t.r1,t.g1,t.b1)]-this.moments[this.getIndex(t.r1,t.g1,t.b0)]-this.moments[this.getIndex(t.r1,t.g0,t.b1)]+this.moments[this.getIndex(t.r1,t.g0,t.b0)]-this.moments[this.getIndex(t.r0,t.g1,t.b1)]+this.moments[this.getIndex(t.r0,t.g1,t.b0)]+this.moments[this.getIndex(t.r0,t.g0,t.b1)]-this.moments[this.getIndex(t.r0,t.g0,t.b0)],a=s*s+r*r+n*n,i=this.volume(t,this.weights);return e-a/i}cut(t,s){let r=this.volume(t,this.momentsR),n=this.volume(t,this.momentsG),e=this.volume(t,this.momentsB),a=this.volume(t,this.weights),i=this.maximize(t,O.RED,t.r0+1,t.r1,r,n,e,a),h=this.maximize(t,O.GREEN,t.g0+1,t.g1,r,n,e,a),m=this.maximize(t,O.BLUE,t.b0+1,t.b1,r,n,e,a),c,u=i.maximum,M=h.maximum,l=m.maximum;if(u>=M&&u>=l){if(i.cutLocation<0)return!1;c=O.RED}else M>=u&&M>=l?c=O.GREEN:c=O.BLUE;switch(s.r1=t.r1,s.g1=t.g1,s.b1=t.b1,c){case O.RED:t.r1=i.cutLocation,s.r0=t.r1,s.g0=t.g0,s.b0=t.b0;break;case O.GREEN:t.g1=h.cutLocation,s.r0=t.r0,s.g0=t.g1,s.b0=t.b0;break;case O.BLUE:t.b1=m.cutLocation,s.r0=t.r0,s.g0=t.g0,s.b0=t.b1;break;default:throw new Error("unexpected direction "+c)}return t.vol=(t.r1-t.r0)*(t.g1-t.g0)*(t.b1-t.b0),s.vol=(s.r1-s.r0)*(s.g1-s.g0)*(s.b1-s.b0),!0}maximize(t,s,r,n,e,a,i,h){let m=this.bottom(t,s,this.momentsR),c=this.bottom(t,s,this.momentsG),u=this.bottom(t,s,this.momentsB),M=this.bottom(t,s,this.weights),l=0,I=-1,g=0,x=0,A=0,f=0;for(let d=r;d<n;d++){if(g=m+this.top(t,s,d,this.momentsR),x=c+this.top(t,s,d,this.momentsG),A=u+this.top(t,s,d,this.momentsB),f=M+this.top(t,s,d,this.weights),f===0)continue;let F=(g*g+x*x+A*A)*1,E=f*1,D=F/E;g=e-g,x=a-x,A=i-A,f=h-f,f!==0&&(F=(g*g+x*x+A*A)*1,E=f*1,D+=F/E,D>l&&(l=D,I=d))}return new Bt(I,l)}volume(t,s){return s[this.getIndex(t.r1,t.g1,t.b1)]-s[this.getIndex(t.r1,t.g1,t.b0)]-s[this.getIndex(t.r1,t.g0,t.b1)]+s[this.getIndex(t.r1,t.g0,t.b0)]-s[this.getIndex(t.r0,t.g1,t.b1)]+s[this.getIndex(t.r0,t.g1,t.b0)]+s[this.getIndex(t.r0,t.g0,t.b1)]-s[this.getIndex(t.r0,t.g0,t.b0)]}bottom(t,s,r){switch(s){case O.RED:return-r[this.getIndex(t.r0,t.g1,t.b1)]+r[this.getIndex(t.r0,t.g1,t.b0)]+r[this.getIndex(t.r0,t.g0,t.b1)]-r[this.getIndex(t.r0,t.g0,t.b0)];case O.GREEN:return-r[this.getIndex(t.r1,t.g0,t.b1)]+r[this.getIndex(t.r1,t.g0,t.b0)]+r[this.getIndex(t.r0,t.g0,t.b1)]-r[this.getIndex(t.r0,t.g0,t.b0)];case O.BLUE:return-r[this.getIndex(t.r1,t.g1,t.b0)]+r[this.getIndex(t.r1,t.g0,t.b0)]+r[this.getIndex(t.r0,t.g1,t.b0)]-r[this.getIndex(t.r0,t.g0,t.b0)];default:throw new Error("unexpected direction $direction")}}top(t,s,r,n){switch(s){case O.RED:return n[this.getIndex(r,t.g1,t.b1)]-n[this.getIndex(r,t.g1,t.b0)]-n[this.getIndex(r,t.g0,t.b1)]+n[this.getIndex(r,t.g0,t.b0)];case O.GREEN:return n[this.getIndex(t.r1,r,t.b1)]-n[this.getIndex(t.r1,r,t.b0)]-n[this.getIndex(t.r0,r,t.b1)]+n[this.getIndex(t.r0,r,t.b0)];case O.BLUE:return n[this.getIndex(t.r1,t.g1,r)]-n[this.getIndex(t.r1,t.g0,r)]-n[this.getIndex(t.r0,t.g1,r)]+n[this.getIndex(t.r0,t.g0,r)];default:throw new Error("unexpected direction $direction")}}getIndex(t,s,r){return(t<<at*2)+(t<<at+1)+t+(s<<at)+s+r}},Rt=class{constructor(t=0,s=0,r=0,n=0,e=0,a=0,i=0){this.r0=t,this.r1=s,this.g0=r,this.g1=n,this.b0=e,this.b1=a,this.vol=i}},Ft=class{constructor(t,s){this.requestedCount=t,this.resultCount=s}},Bt=class{constructor(t,s){this.cutLocation=t,this.maximum=s}};var it=class{static quantize(t,s){let n=new ct().quantize(t,s);return ot.quantize(t,n,s)}};var y=class o{static make(t=Nt(),s=200/Math.PI*X(50)/100,r=50,n=2,e=!1){let a=t,i=a[0]*.401288+a[1]*.650173+a[2]*-.051461,h=a[0]*-.250268+a[1]*1.204414+a[2]*.045854,m=a[0]*-.002079+a[1]*.048952+a[2]*.953127,c=.8+n/10,u=c>=.9?pt(.59,.69,(c-.9)*10):pt(.525,.59,(c-.8)*10),M=e?1:c*(1-1/3.6*Math.exp((-s-42)/92));M=M>1?1:M<0?0:M;let l=c,I=[M*(100/i)+1-M,M*(100/h)+1-M,M*(100/m)+1-M],g=1/(5*s+1),x=g*g*g*g,A=1-x,f=x*s+.1*A*A*Math.cbrt(5*s),d=X(r)/t[1],F=1.48+Math.sqrt(d),E=.725/Math.pow(d,.2),D=E,p=[Math.pow(f*I[0]*i/100,.42),Math.pow(f*I[1]*h/100,.42),Math.pow(f*I[2]*m/100,.42)],b=[400*p[0]/(p[0]+27.13),400*p[1]/(p[1]+27.13),400*p[2]/(p[2]+27.13)],B=(2*b[0]+b[1]+.05*b[2])*E;return new o(d,B,E,D,u,l,I,f,Math.pow(f,.25),F)}constructor(t,s,r,n,e,a,i,h,m,c){this.n=t,this.aw=s,this.nbb=r,this.ncb=n,this.c=e,this.nc=a,this.rgbD=i,this.fl=h,this.fLRoot=m,this.z=c}};y.DEFAULT=y.make();var U=class o{constructor(t,s,r,n,e,a,i,h,m){this.hue=t,this.chroma=s,this.j=r,this.q=n,this.m=e,this.s=a,this.jstar=i,this.astar=h,this.bstar=m}distance(t){let s=this.jstar-t.jstar,r=this.astar-t.astar,n=this.bstar-t.bstar,e=Math.sqrt(s*s+r*r+n*n);return 1.41*Math.pow(e,.63)}static fromInt(t){return o.fromIntInViewingConditions(t,y.DEFAULT)}static fromIntInViewingConditions(t,s){let r=(t&16711680)>>16,n=(t&65280)>>8,e=t&255,a=N(r),i=N(n),h=N(e),m=.41233895*a+.35762064*i+.18051042*h,c=.2126*a+.7152*i+.0722*h,u=.01932141*a+.11916382*i+.95034478*h,M=.401288*m+.650173*c-.051461*u,l=-.250268*m+1.204414*c+.045854*u,I=-.002079*m+.048952*c+.953127*u,g=s.rgbD[0]*M,x=s.rgbD[1]*l,A=s.rgbD[2]*I,f=Math.pow(s.fl*Math.abs(g)/100,.42),d=Math.pow(s.fl*Math.abs(x)/100,.42),F=Math.pow(s.fl*Math.abs(A)/100,.42),E=L(g)*400*f/(f+27.13),D=L(x)*400*d/(d+27.13),p=L(A)*400*F/(F+27.13),b=(11*E+-12*D+p)/11,B=(E+D-2*p)/9,R=(20*E+20*D+21*p)/20,z=(40*E+20*D+p)/20,H=Math.atan2(B,b)*180/Math.PI,T=st(H),k=T*Math.PI/180,_=z*s.nbb,C=100*Math.pow(_/s.aw,s.c*s.z),v=4/s.c*Math.sqrt(C/100)*(s.aw+4)*s.fLRoot,ht=T<20.14?T+360:T,lt=.25*(Math.cos(ht*Math.PI/180+2)+3.8),ft=5e4/13*lt*s.nc*s.ncb*Math.sqrt(b*b+B*B)/(R+.305),tt=Math.pow(ft,.9)*Math.pow(1.64-Math.pow(.29,s.n),.73),Dt=tt*Math.sqrt(C/100),Et=Dt*s.fLRoot,Ut=50*Math.sqrt(tt*s.c/(s.aw+4)),Ct=(1+100*.007)*C/(1+.007*C),Tt=1/.0228*Math.log(1+.0228*Et),qt=Tt*Math.cos(k),kt=Tt*Math.sin(k);return new o(T,Dt,C,v,Et,Ut,Ct,qt,kt)}static fromJch(t,s,r){return o.fromJchInViewingConditions(t,s,r,y.DEFAULT)}static fromJchInViewingConditions(t,s,r,n){let e=4/n.c*Math.sqrt(t/100)*(n.aw+4)*n.fLRoot,a=s*n.fLRoot,i=s/Math.sqrt(t/100),h=50*Math.sqrt(i*n.c/(n.aw+4)),m=r*Math.PI/180,c=(1+100*.007)*t/(1+.007*t),u=1/.0228*Math.log(1+.0228*a),M=u*Math.cos(m),l=u*Math.sin(m);return new o(r,s,t,e,a,h,c,M,l)}static fromUcs(t,s,r){return o.fromUcsInViewingConditions(t,s,r,y.DEFAULT)}static fromUcsInViewingConditions(t,s,r,n){let e=s,a=r,i=Math.sqrt(e*e+a*a),m=(Math.exp(i*.0228)-1)/.0228/n.fLRoot,c=Math.atan2(a,e)*(180/Math.PI);c<0&&(c+=360);let u=t/(1-(t-100)*.007);return o.fromJchInViewingConditions(u,m,c,n)}toInt(){return this.viewed(y.DEFAULT)}viewed(t){let s=this.chroma===0||this.j===0?0:this.chroma/Math.sqrt(this.j/100),r=Math.pow(s/Math.pow(1.64-Math.pow(.29,t.n),.73),1/.9),n=this.hue*Math.PI/180,e=.25*(Math.cos(n+2)+3.8),a=t.aw*Math.pow(this.j/100,1/t.c/t.z),i=e*(5e4/13)*t.nc*t.ncb,h=a/t.nbb,m=Math.sin(n),c=Math.cos(n),u=23*(h+.305)*r/(23*i+11*r*c+108*r*m),M=u*c,l=u*m,I=(460*h+451*M+288*l)/1403,g=(460*h-891*M-261*l)/1403,x=(460*h-220*M-6300*l)/1403,A=Math.max(0,27.13*Math.abs(I)/(400-Math.abs(I))),f=L(I)*(100/t.fl)*Math.pow(A,1/.42),d=Math.max(0,27.13*Math.abs(g)/(400-Math.abs(g))),F=L(g)*(100/t.fl)*Math.pow(d,1/.42),E=Math.max(0,27.13*Math.abs(x)/(400-Math.abs(x))),D=L(x)*(100/t.fl)*Math.pow(E,1/.42),p=f/t.rgbD[0],b=F/t.rgbD[1],B=D/t.rgbD[2],R=1.86206786*p-1.01125463*b+.14918677*B,z=.38752654*p+.62144744*b-.00897398*B,w=-.0158415*p-.03412294*b+1.04996444*B;return xt(R,z,w)}static fromXyzInViewingConditions(t,s,r,n){let e=.401288*t+.650173*s-.051461*r,a=-.250268*t+1.204414*s+.045854*r,i=-.002079*t+.048952*s+.953127*r,h=n.rgbD[0]*e,m=n.rgbD[1]*a,c=n.rgbD[2]*i,u=Math.pow(n.fl*Math.abs(h)/100,.42),M=Math.pow(n.fl*Math.abs(m)/100,.42),l=Math.pow(n.fl*Math.abs(c)/100,.42),I=L(h)*400*u/(u+27.13),g=L(m)*400*M/(M+27.13),x=L(c)*400*l/(l+27.13),A=(11*I+-12*g+x)/11,f=(I+g-2*x)/9,d=(20*I+20*g+21*x)/20,F=(40*I+20*g+x)/20,D=Math.atan2(f,A)*180/Math.PI,p=D<0?D+360:D>=360?D-360:D,b=p*Math.PI/180,B=F*n.nbb,R=100*Math.pow(B/n.aw,n.c*n.z),z=4/n.c*Math.sqrt(R/100)*(n.aw+4)*n.fLRoot,w=p<20.14?p+360:p,H=1/4*(Math.cos(w*Math.PI/180+2)+3.8),k=5e4/13*H*n.nc*n.ncb*Math.sqrt(A*A+f*f)/(d+.305),_=Math.pow(k,.9)*Math.pow(1.64-Math.pow(.29,n.n),.73),C=_*Math.sqrt(R/100),v=C*n.fLRoot,ht=50*Math.sqrt(_*n.c/(n.aw+4)),lt=(1+100*.007)*R/(1+.007*R),mt=Math.log(1+.0228*v)/.0228,ft=mt*Math.cos(b),tt=mt*Math.sin(b);return new o(p,C,R,z,v,ht,lt,ft,tt)}xyzInViewingConditions(t){let s=this.chroma===0||this.j===0?0:this.chroma/Math.sqrt(this.j/100),r=Math.pow(s/Math.pow(1.64-Math.pow(.29,t.n),.73),1/.9),n=this.hue*Math.PI/180,e=.25*(Math.cos(n+2)+3.8),a=t.aw*Math.pow(this.j/100,1/t.c/t.z),i=e*(5e4/13)*t.nc*t.ncb,h=a/t.nbb,m=Math.sin(n),c=Math.cos(n),u=23*(h+.305)*r/(23*i+11*r*c+108*r*m),M=u*c,l=u*m,I=(460*h+451*M+288*l)/1403,g=(460*h-891*M-261*l)/1403,x=(460*h-220*M-6300*l)/1403,A=Math.max(0,27.13*Math.abs(I)/(400-Math.abs(I))),f=L(I)*(100/t.fl)*Math.pow(A,1/.42),d=Math.max(0,27.13*Math.abs(g)/(400-Math.abs(g))),F=L(g)*(100/t.fl)*Math.pow(d,1/.42),E=Math.max(0,27.13*Math.abs(x)/(400-Math.abs(x))),D=L(x)*(100/t.fl)*Math.pow(E,1/.42),p=f/t.rgbD[0],b=F/t.rgbD[1],B=D/t.rgbD[2],R=1.86206786*p-1.01125463*b+.14918677*B,z=.38752654*p+.62144744*b-.00897398*B,w=-.0158415*p-.03412294*b+1.04996444*B;return[R,z,w]}};var P=class o{static sanitizeRadians(t){return(t+Math.PI*8)%(Math.PI*2)}static trueDelinearized(t){let s=t/100,r=0;return s<=.0031308?r=s*12.92:r=1.055*Math.pow(s,1/2.4)-.055,r*255}static chromaticAdaptation(t){let s=Math.pow(Math.abs(t),.42);return L(t)*400*s/(s+27.13)}static hueOf(t){let s=$(t,o.SCALED_DISCOUNT_FROM_LINRGB),r=o.chromaticAdaptation(s[0]),n=o.chromaticAdaptation(s[1]),e=o.chromaticAdaptation(s[2]),a=(11*r+-12*n+e)/11,i=(r+n-2*e)/9;return Math.atan2(i,a)}static areInCyclicOrder(t,s,r){let n=o.sanitizeRadians(s-t),e=o.sanitizeRadians(r-t);return n<e}static intercept(t,s,r){return(s-t)/(r-t)}static lerpPoint(t,s,r){return[t[0]+(r[0]-t[0])*s,t[1]+(r[1]-t[1])*s,t[2]+(r[2]-t[2])*s]}static setCoordinate(t,s,r,n){let e=o.intercept(t[n],s,r[n]);return o.lerpPoint(t,e,r)}static isBounded(t){return 0<=t&&t<=100}static nthVertex(t,s){let r=o.Y_FROM_LINRGB[0],n=o.Y_FROM_LINRGB[1],e=o.Y_FROM_LINRGB[2],a=s%4<=1?0:100,i=s%2===0?0:100;if(s<4){let h=a,m=i,c=(t-h*n-m*e)/r;return o.isBounded(c)?[c,h,m]:[-1,-1,-1]}else if(s<8){let h=a,m=i,c=(t-m*r-h*e)/n;return o.isBounded(c)?[m,c,h]:[-1,-1,-1]}else{let h=a,m=i,c=(t-h*r-m*n)/e;return o.isBounded(c)?[h,m,c]:[-1,-1,-1]}}static bisectToSegment(t,s){let r=[-1,-1,-1],n=r,e=0,a=0,i=!1,h=!0;for(let m=0;m<12;m++){let c=o.nthVertex(t,m);if(c[0]<0)continue;let u=o.hueOf(c);if(!i){r=c,n=c,e=u,a=u,i=!0;continue}(h||o.areInCyclicOrder(e,u,a))&&(h=!1,o.areInCyclicOrder(e,s,u)?(n=c,a=u):(r=c,e=u))}return[r,n]}static midpoint(t,s){return[(t[0]+s[0])/2,(t[1]+s[1])/2,(t[2]+s[2])/2]}static criticalPlaneBelow(t){return Math.floor(t-.5)}static criticalPlaneAbove(t){return Math.ceil(t-.5)}static bisectToLimit(t,s){let r=o.bisectToSegment(t,s),n=r[0],e=o.hueOf(n),a=r[1];for(let i=0;i<3;i++)if(n[i]!==a[i]){let h=-1,m=255;n[i]<a[i]?(h=o.criticalPlaneBelow(o.trueDelinearized(n[i])),m=o.criticalPlaneAbove(o.trueDelinearized(a[i]))):(h=o.criticalPlaneAbove(o.trueDelinearized(n[i])),m=o.criticalPlaneBelow(o.trueDelinearized(a[i])));for(let c=0;c<8&&!(Math.abs(m-h)<=1);c++){let u=Math.floor((h+m)/2),M=o.CRITICAL_PLANES[u],l=o.setCoordinate(n,M,a,i),I=o.hueOf(l);o.areInCyclicOrder(e,s,I)?(a=l,m=u):(n=l,e=I,h=u)}}return o.midpoint(n,a)}static inverseChromaticAdaptation(t){let s=Math.abs(t),r=Math.max(0,27.13*s/(400-s));return L(t)*Math.pow(r,1/.42)}static findResultByJ(t,s,r){let n=Math.sqrt(r)*11,e=y.DEFAULT,a=1/Math.pow(1.64-Math.pow(.29,e.n),.73),h=.25*(Math.cos(t+2)+3.8)*(5e4/13)*e.nc*e.ncb,m=Math.sin(t),c=Math.cos(t);for(let u=0;u<5;u++){let M=n/100,l=s===0||n===0?0:s/Math.sqrt(M),I=Math.pow(l*a,1/.9),x=e.aw*Math.pow(M,1/e.c/e.z)/e.nbb,A=23*(x+.305)*I/(23*h+11*I*c+108*I*m),f=A*c,d=A*m,F=(460*x+451*f+288*d)/1403,E=(460*x-891*f-261*d)/1403,D=(460*x-220*f-6300*d)/1403,p=o.inverseChromaticAdaptation(F),b=o.inverseChromaticAdaptation(E),B=o.inverseChromaticAdaptation(D),R=$([p,b,B],o.LINRGB_FROM_SCALED_DISCOUNT);if(R[0]<0||R[1]<0||R[2]<0)return 0;let z=o.Y_FROM_LINRGB[0],w=o.Y_FROM_LINRGB[1],H=o.Y_FROM_LINRGB[2],T=z*R[0]+w*R[1]+H*R[2];if(T<=0)return 0;if(u===4||Math.abs(T-r)<.002)return R[0]>100.01||R[1]>100.01||R[2]>100.01?0:dt(R);n=n-(T-r)*n/(2*T)}return 0}static solveToInt(t,s,r){if(s<1e-4||r<1e-4||r>99.9999)return Pt(r);t=st(t);let n=t/180*Math.PI,e=X(r),a=o.findResultByJ(n,s,e);if(a!==0)return a;let i=o.bisectToLimit(e,n);return dt(i)}static solveToCam(t,s,r){return U.fromInt(o.solveToInt(t,s,r))}};P.SCALED_DISCOUNT_FROM_LINRGB=[[.001200833568784504,.002389694492170889,.0002795742885861124],[.0005891086651375999,.0029785502573438758,.0003270666104008398],[.00010146692491640572,.0005364214359186694,.0032979401770712076]];P.LINRGB_FROM_SCALED_DISCOUNT=[[1373.2198709594231,-1100.4251190754821,-7.278681089101213],[-271.815969077903,559.6580465940733,-32.46047482791194],[1.9622899599665666,-57.173814538844006,308.7233197812385]];P.Y_FROM_LINRGB=[.2126,.7152,.0722];P.CRITICAL_PLANES=[.015176349177441876,.045529047532325624,.07588174588720938,.10623444424209313,.13658714259697685,.16693984095186062,.19729253930674434,.2276452376616281,.2579979360165119,.28835063437139563,.3188300904430532,.350925934958123,.3848314933096426,.42057480301049466,.458183274052838,.4976837250274023,.5391024159806381,.5824650784040898,.6277969426914107,.6751227633498623,.7244668422128921,.775853049866786,.829304845476233,.8848452951698498,.942497089126609,1.0022825574869039,1.0642236851973577,1.1283421258858297,1.1946592148522128,1.2631959812511864,1.3339731595349034,1.407011200216447,1.4823302800086415,1.5599503113873272,1.6398909516233677,1.7221716113234105,1.8068114625156377,1.8938294463134073,1.9832442801866852,2.075074464868551,2.1693382909216234,2.2660538449872063,2.36523901573795,2.4669114995532007,2.5710888059345764,2.6777882626779785,2.7870270208169257,2.898822059350997,3.0131901897720907,3.1301480604002863,3.2497121605402226,3.3718988244681087,3.4967242352587946,3.624204428461639,3.754355295633311,3.887192587735158,4.022731918402185,4.160988767090289,4.301978482107941,4.445716283538092,4.592217266055746,4.741496401646282,4.893568542229298,5.048448422192488,5.20615066083972,5.3666897647573375,5.5300801301023865,5.696336044816294,5.865471690767354,6.037501145825082,6.212438385869475,6.390297286737924,6.571091626112461,6.7548350853498045,6.941541251256611,7.131223617812143,7.323895587840543,7.5195704746346665,7.7182615035334345,7.919981813454504,8.124744458384042,8.332562408825165,8.543448553206703,8.757415699253682,8.974476575321063,9.194643831691977,9.417930041841839,9.644347703669503,9.873909240696694,10.106627003236781,10.342513269534024,10.58158024687427,10.8238400726681,11.069304815507364,11.317986476196008,11.569896988756009,11.825048221409341,12.083451977536606,12.345119996613247,12.610063955123938,12.878295467455942,13.149826086772048,13.42466730586372,13.702830557985108,13.984327217668513,14.269168601521828,14.55736596900856,14.848930523210871,15.143873411576273,15.44220572664832,15.743938506781891,16.04908273684337,16.35764934889634,16.66964922287304,16.985093187232053,17.30399201960269,17.62635644741625,17.95219714852476,18.281524751807332,18.614349837764564,18.95068293910138,19.290534541298456,19.633915083172692,19.98083495742689,20.331304511189067,20.685334046541502,21.042933821039977,21.404114048223256,21.76888489811322,22.137256497705877,22.50923893145328,22.884842241736916,23.264076429332462,23.6469514538663,24.033477234264016,24.42366364919083,24.817520537484558,25.21505769858089,25.61628489293138,26.021211842414342,26.429848230738664,26.842203703840827,27.258287870275353,27.678110301598522,28.10168053274597,28.529008062403893,28.96010235337422,29.39497283293396,29.83362889318845,30.276079891419332,30.722335150426627,31.172403958865512,31.62629557157785,32.08401920991837,32.54558406207592,33.010999283389665,33.4802739966603,33.953417292456834,34.430438229418264,34.911345834551085,35.39614910352207,35.88485700094671,36.37747846067349,36.87402238606382,37.37449765026789,37.87891309649659,38.38727753828926,38.89959975977785,39.41588851594697,39.93615253289054,40.460400508064545,40.98864111053629,41.520882981230194,42.05713473317016,42.597404951718396,43.141702194811224,43.6900349931913,44.24241185063697,44.798841244188324,45.35933162437017,45.92389141541209,46.49252901546552,47.065252796817916,47.64207110610409,48.22299226451468,48.808024568002054,49.3971762874833,49.9904556690408,50.587870934119984,51.189430279724725,51.79514187861014,52.40501387947288,53.0190544071392,53.637271562750364,54.259673423945976,54.88626804504493,55.517063457223934,56.15206766869424,56.79128866487574,57.43473440856916,58.08241284012621,58.734331877617365,59.39049941699807,60.05092333227251,60.715611475655585,61.38457167773311,62.057811747619894,62.7353394731159,63.417162620860914,64.10328893648692,64.79372614476921,65.48848194977529,66.18756403501224,66.89098006357258,67.59873767827808,68.31084450182222,69.02730813691093,69.74813616640164,70.47333615344107,71.20291564160104,71.93688215501312,72.67524319850172,73.41800625771542,74.16517879925733,74.9167682708136,75.67278210128072,76.43322770089146,77.1981124613393,77.96744375590167,78.74122893956174,79.51947534912904,80.30219030335869,81.08938110306934,81.88105503125999,82.67721935322541,83.4778813166706,84.28304815182372,85.09272707154808,85.90692527145302,86.72564993000343,87.54890820862819,88.3767072518277,89.2090541872801,90.04595612594655,90.88742016217518,91.73345337380438,92.58406282226491,93.43925555268066,94.29903859396902,95.16341895893969,96.03240364439274,96.9059996312159,97.78421388448044,98.6670533535366,99.55452497210776];var J=class o{static from(t,s,r){return new o(P.solveToInt(t,s,r))}static fromInt(t){return new o(t)}toInt(){return this.argb}get hue(){return this.internalHue}set hue(t){this.setInternalState(P.solveToInt(t,this.internalChroma,this.internalTone))}get chroma(){return this.internalChroma}set chroma(t){this.setInternalState(P.solveToInt(this.internalHue,t,this.internalTone))}get tone(){return this.internalTone}set tone(t){this.setInternalState(P.solveToInt(this.internalHue,this.internalChroma,t))}setValue(t,s){this[t]=s}toString(){return`HCT(${this.hue.toFixed(0)}, ${this.chroma.toFixed(0)}, ${this.tone.toFixed(0)})`}static isBlue(t){return t>=250&&t<270}static isYellow(t){return t>=105&&t<125}static isCyan(t){return t>=170&&t<207}constructor(t){this.argb=t;let s=U.fromInt(t);this.internalHue=s.hue,this.internalChroma=s.chroma,this.internalTone=bt(t),this.argb=t}setInternalState(t){let s=U.fromInt(t);this.internalHue=s.hue,this.internalChroma=s.chroma,this.internalTone=bt(t),this.argb=t}inViewingConditions(t){let r=U.fromInt(this.toInt()).xyzInViewingConditions(t),n=U.fromXyzInViewingConditions(r[0],r[1],r[2],y.make());return o.from(n.hue,n.chroma,Ht(r[1]))}};var _t={desired:4,fallbackColorARGB:4282549748,filter:!0};function vt(o,t){return o.score>t.score?-1:o.score<t.score?1:0}var S=class o{constructor(){}static score(t,s){let{desired:r,fallbackColorARGB:n,filter:e}={..._t,...s},a=[],i=new Array(360).fill(0),h=0;for(let[l,I]of t.entries()){let g=J.fromInt(l);a.push(g);let x=Math.floor(g.hue);i[x]+=I,h+=I}let m=new Array(360).fill(0);for(let l=0;l<360;l++){let I=i[l]/h;for(let g=l-14;g<l+16;g++){let x=gt(g);m[x]+=I}}let c=new Array;for(let l of a){let I=gt(Math.round(l.hue)),g=m[I];if(e&&(l.chroma<o.CUTOFF_CHROMA||g<=o.CUTOFF_EXCITED_PROPORTION))continue;let x=g*100*o.WEIGHT_PROPORTION,A=l.chroma<o.TARGET_CHROMA?o.WEIGHT_CHROMA_BELOW:o.WEIGHT_CHROMA_ABOVE,f=(l.chroma-o.TARGET_CHROMA)*A,d=x+f;c.push({hct:l,score:d})}c.sort(vt);let u=[];for(let l=90;l>=15;l--){u.length=0;for(let{hct:I}of c)if(u.find(x=>zt(I.hue,x.hue)<l)||u.push(I),u.length>=r)break;if(u.length>=r)break}let M=[];u.length===0&&M.push(n);for(let l of u)M.push(l.toInt());return M}};S.TARGET_CHROMA=48;S.WEIGHT_PROPORTION=.7;S.WEIGHT_CHROMA_ABOVE=.3;S.WEIGHT_CHROMA_BELOW=.1;S.CUTOFF_CHROMA=5;S.CUTOFF_EXCITED_PROPORTION=.01;function St(o){let t=j(o),s=W(o),r=Y(o),n=[t.toString(16),s.toString(16),r.toString(16)];for(let[e,a]of n.entries())a.length===1&&(n[e]="0"+a);return"#"+n.join("")}return Jt(t0);})();
+
+</script>
+<script>
 const canvas=document.querySelector('canvas'), gl=canvas.getContext('webgl2',{alpha:false,antialias:false});
 if(!gl){document.body.textContent='Damascus Studio needs WebGL 2. Enable hardware acceleration or try another browser.';throw Error('WebGL 2 required')}
 function program(){
@@ -375,7 +629,7 @@ gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());
 gl.texImage2D(gl.TEXTURE_2D,0,gl.RG16F,512,512,0,gl.RG,gl.FLOAT,noise);
 gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
 const $=id=>document.getElementById(id);
-const defaults={zoom:1,thickness:1,holo:.85,spread:1,sparkle:1,flow:1,speed:1,sweepSpeed:1,angle:0};
+const defaults={zoom:1,thickness:1,holo:.85,spread:1,sparkle:1,flow:1,speed:1,sweepSpeed:1,angle:0,frequency:1};
 const ramp=(str,positions)=>str.split(' ').map((hex,i,all)=>[positions?.[i]??Math.round(100*i/Math.max(1,all.length-1)),'#'+hex]);
 function preset(name,line,bg,options={},positions){
  return {name,lines:ramp(line,positions),surface:ramp(bg),settings:{...defaults,...options},offset:[0,0]};
@@ -393,7 +647,7 @@ const presets=[
 const clone=x=>JSON.parse(JSON.stringify(x));
 let base=clone(presets[0]), settings={...defaults},offset=[0,0],lines=clone(base.lines),surface=clone(base.surface);
 let phase=0,sweepPhase=0,library=[],layer='lines',selected=0;
-const U=Object.fromEntries('res phase zoom thickness holo spread sparkle flow sweep offset origin angle lineCount bgCount lineStops bgStops'.split(' ').map(n=>[n,gl.getUniformLocation(prog,n)]));
+const U=Object.fromEntries('res phase zoom thickness holo spread sparkle flow sweep offset origin angle frequency lineCount bgCount lineStops bgStops'.split(' ').map(n=>[n,gl.getUniformLocation(prog,n)]));
 function vectors(stops){
  const data=new Float32Array(40);
  stops.forEach(([pos,c],i)=>data.set([1,3,5].map(k=>parseInt(c.slice(k,k+2),16)/255).concat(pos/100),4*i));
@@ -409,7 +663,7 @@ function apply(theme){
 }
 const controls=[
  ['holo','Holographic intensity',0,1.6],['spread','Holographic width',.15,2.35],
- ['sparkle','Foil grain',0,2],['angle','Sweep angle',-180,180],['sweepSpeed','Sweep speed',0,3],
+ ['frequency','Sweep frequency',.4,4],['sparkle','Foil grain',0,2],['angle','Sweep angle',-180,180],['sweepSpeed','Sweep speed',0,3],
  ['zoom','Scale',.55,3],['thickness','Line width',.45,2.5],['flow','Liquid motion',0,2],['speed','Flow speed',0,3]
 ];
 function checked(obj){
@@ -417,7 +671,7 @@ function checked(obj){
  const t={name:obj.name.trim(),settings:{},offset:obj.offset};
  if(!Array.isArray(t.offset)||t.offset.length!==2||!t.offset.every(v=>Number.isFinite(v)&&Math.abs(v)<100))throw Error('Invalid pattern');
  for(const [k,,min,max] of controls){
-  const v=obj.settings[k];
+  const v=k==='frequency'&&obj.settings[k]===undefined?1:obj.settings[k];
   if(!Number.isFinite(v)||v<min||v>max)throw Error('Invalid settings');
   t.settings[k]=v;
  }
@@ -442,6 +696,8 @@ try{
 }catch{}
 upload();
 function remember(){
+ $('shareFallback').hidden=true;
+ if(/^#(theme|preset)=/.test(location.hash))try{history.replaceState(null,'',location.pathname+location.search)}catch{}
  try{localStorage.setItem(storageKey,JSON.stringify({base,active:current(),library}))}
  catch{message('Browser storage is unavailable. Export JSON to keep your theme.')}
 }
@@ -451,7 +707,7 @@ function draw(width=canvas.width,height=canvas.height,x=0,y=0){
  gl.uniform2f(U.res,width,height);
  gl.uniform1f(U.sweep,sweepPhase);gl.uniform2fv(U.offset,offset);
  gl.uniform1f(U.phase,phase);
- for(const k of ['zoom','thickness','holo','spread','sparkle','flow','angle'])gl.uniform1f(U[k],settings[k]);
+ for(const k of ['zoom','thickness','holo','spread','sparkle','flow','angle','frequency'])gl.uniform1f(U[k],settings[k]);
  gl.drawArrays(gl.TRIANGLES,0,3);
 }
 function resize(){
@@ -465,7 +721,7 @@ function animate(now){
  const dt=Math.min(.1,(now-last)/1000);last=now;
  if(!still&&running){
   phase=(phase+dt*settings.speed*Math.PI/26)%(2*Math.PI);
-  sweepPhase=(sweepPhase+dt*settings.sweepSpeed*Math.PI*3/26)%(2*Math.PI);
+  sweepPhase=(sweepPhase+dt*settings.sweepSpeed*settings.frequency*Math.PI*3/26)%(2*Math.PI);
   draw();
  }
  requestAnimationFrame(animate);
@@ -474,7 +730,16 @@ resize();requestAnimationFrame(animate);
 addEventListener('resize',()=>{if(!rendering)resize()});
 canvas.addEventListener('webglcontextlost',e=>e.preventDefault());
 canvas.addEventListener('webglcontextrestored',()=>location.reload());
+let manuallyHidden=false;
+function setHidden(hide){
+ manuallyHidden=hide;
+ if(hide){
+  panel(null);clearTimeout(hideTimer);$('dock').inert=true;document.body.classList.add('idle');
+ }else{$('dock').inert=false;wake()}
+}
+$('hideDock').onclick=()=>setHidden(true);
 function wake(){
+ if(manuallyHidden)return;
  document.body.classList.remove('idle');
  clearTimeout(hideTimer);
  if($('export').hidden&&$('tuning').hidden)hideTimer=setTimeout(()=>{
@@ -499,7 +764,7 @@ function panel(id){
 $('adjust').onclick=()=>panel('tuning');
 $('download').onclick=()=>panel('export');
 $('close').onclick=()=>panel(null);
-canvas.onpointerdown=()=>panel(null);
+canvas.onpointerdown=()=>manuallyHidden?setHidden(false):panel(null);
 canvas.ondblclick=()=>fullscreen();
 function playback(){
  $('play').setAttribute('aria-label',running?'Pause':'Play');
@@ -515,7 +780,7 @@ async function fullscreen(){
  else document.body.classList.add('idle');
 }
 $('full').onclick=fullscreen;
-if(!document.fullscreenEnabled){$('full').title='Hide controls';$('full').setAttribute('aria-label','Hide controls')}
+if(!document.fullscreenEnabled)$('full').hidden=true;
 document.onfullscreenchange=()=>{
  $('full').title=document.fullscreenElement?'Exit fullscreen (F)':'Fullscreen (F)';
  $('full').setAttribute('aria-label',$('full').title);
@@ -534,7 +799,7 @@ document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>view(b.dataset
 view('themes');
 $('dismiss').onclick=()=>panel(null);
 for(const [i,[k,name,min,max]] of controls.entries()){
- $(i<5?'foil':'motionInputs').insertAdjacentHTML('beforeend',`<label for="${k}">${name}<output id="${k}Val"></output></label><input type="range" id="${k}" min="${min}" max="${max}" step="${k==='angle'?1:.05}">`);
+ $(i<6?'foil':'motionInputs').insertAdjacentHTML('beforeend',`<label for="${k}">${name}<output id="${k}Val"></output></label><input type="range" id="${k}" min="${min}" max="${max}" step="${k==='angle'?1:.05}">`);
  $(k).oninput=()=>{settings[k]=+$(k).value;sync();remember()};
 }
 function sync(){
@@ -693,7 +958,7 @@ async function renderVideo(w,h){
  const a=phase,b=sweepPhase,n=duration*fps;
  const loop=$('loop').checked;
  const cycles=s=>loop&&s>0?Math.max(1,Math.round(s)):s;
- const flowTurns=cycles(duration*settings.speed/52),foilTurns=cycles(duration*settings.sweepSpeed*3/52);
+ const flowTurns=cycles(duration*settings.speed/52),foilTurns=cycles(duration*settings.sweepSpeed*settings.frequency*3/52);
  let failure=null;
  const target=new Mp4Muxer.ArrayBufferTarget();
  const mux=new Mp4Muxer.Muxer({target,video:{codec:'avc',width:w,height:h,frameRate:fps},fastStart:'in-memory'});
@@ -755,9 +1020,154 @@ document.onkeydown=e=>{
  wake();
  if(e.key==='Escape')panel(null);
  if(e.target.matches('input,select')||(e.key===' '&&e.target.matches('button')))return;
+ if(e.key.toLowerCase()==='h'){e.preventDefault();setHidden(!manuallyHidden);return}
+ if(manuallyHidden&&['Escape','a','s'].includes(e.key))setHidden(false);
  const id={' ':'play',a:'adjust',s:'download',f:'full'}[e.key.toLowerCase()];
  if(id){e.preventDefault();$(id).click()}
 };
-if(!location.search.includes('clean'))panel('tuning');else wake();
+// Presets get a static social card. Custom links carry a portable theme in
+// the fragment, which browsers keep out of the HTTP request.
+const home='https://colemundus.github.io/damascus-studio/';
+const slug=p=>p.name.toLowerCase().replaceAll(' ','-');
+const keys=['zoom','thickness','holo','spread','sparkle','flow','speed','sweepSpeed','angle','frequency'];
+function packTheme(theme){
+ const raw=JSON.stringify([1,theme.name,keys.map(k=>theme.settings[k]),theme.offset,theme.lines,theme.surface]);
+ return btoa(String.fromCharCode(...new TextEncoder().encode(raw))).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
+}
+function readTheme(code){
+ if(!/^[a-zA-Z0-9_-]{10,2048}$/.test(code))throw Error();
+ const raw=Uint8Array.from(atob(code.replaceAll('-','+').replaceAll('_','/')),c=>c.charCodeAt(0));
+ const [version,name,values,offset,lines,surface]=JSON.parse(new TextDecoder().decode(raw));
+ if(version!==1||!Array.isArray(values)||values.length!==keys.length)throw Error();
+ return checked({name,settings:Object.fromEntries(keys.map((k,i)=>[k,values[i]])),offset,lines,surface});
+}
+function shareLink(){
+ const code=packTheme(current()),original=presets.find(p=>packTheme(p)===code);
+ return original?home+'p/'+slug(original)+'/':home+'#theme='+code;
+}
+$('share').onclick=async()=>{
+ const link=shareLink();$('shareFallback').hidden=true;
+ try{
+  await navigator.clipboard.writeText(link);
+  message('Link copied. Anyone with the link can open this theme.');
+ }catch{
+  $('shareFallback').value=link;$('shareFallback').hidden=false;
+  $('shareFallback').focus();$('shareFallback').select();message('Copy the selected link.');
+ }
+};
+function fromLink(){
+ const params=new URLSearchParams(location.hash.slice(1));
+ if(!params.has('theme')&&!params.has('preset'))return;
+ try{
+  const theme=params.has('theme')?readTheme(params.get('theme')):presets.find(p=>slug(p)===params.get('preset'));
+  if(!theme)throw Error();
+  // A visit alone must not replace the recipient's saved design.
+  base=clone(theme);apply(theme);selected=0;refreshRamp();sync();list();
+  message('Loaded '+theme.name+'. Save a copy to keep it.');
+ }catch{message('This theme link is invalid. Your current theme is unchanged.')}
+}
+addEventListener('hashchange',()=>{if(!rendering)fromLink()});
+
+// Quantize a local, downsampled bitmap. Never put file data or names into a theme.
+const {QuantizerCelebi,Score,Hct,hexFromArgb}=MaterialColors;
+let palette=[],lead=0,styleMode='source',previous=null,photoVersion=0;
+function extract(img){
+ const c=document.createElement('canvas'),scale=Math.min(1,144/Math.max(img.naturalWidth,img.naturalHeight));
+ c.width=Math.max(1,Math.round(img.naturalWidth*scale));c.height=Math.max(1,Math.round(img.naturalHeight*scale));
+ const ctx=c.getContext('2d');ctx.drawImage(img,0,0,c.width,c.height);
+ const data=ctx.getImageData(0,0,c.width,c.height).data,pixels=[];
+ for(let i=0;i<data.length;i+=4)if(data[i+3]>=96)pixels.push((0xff000000|data[i]<<16|data[i+1]<<8|data[i+2])>>>0);
+ if(!pixels.length)throw Error('transparent');
+ const bins=QuantizerCelebi.quantize(pixels,40);
+ const most=[...bins].sort((a,b)=>b[1]-a[1]).map(v=>v[0]);
+ const ranked=Score.score(bins,{desired:5,fallbackColorARGB:most[0]});
+ const result=[];
+ for(const argb of [...ranked,...most]){
+  const h=Hct.fromInt(argb);
+  if(result.every(c=>Math.abs(h.tone-c.tone)>13||Math.abs(h.chroma-c.chroma)>20||
+    (Math.min(h.chroma,c.chroma)>8&&Math.abs(((h.hue-c.hue+540)%360)-180)>24)))result.push(h);
+  if(result.length===6)break;
+ }
+ if(!result.length)throw Error();
+ return result;
+}
+function toned(c,tone,chroma=1){
+ return hexFromArgb(Hct.from(c.hue,c.chroma<4?0:c.chroma*chroma,tone).toInt());
+}
+function imageDesign(){
+ if(!palette.length)return;
+ const a=palette[lead],rest=palette.filter(c=>c!==a);
+ const b=rest.find(c=>c.chroma>=10)??rest[0]??a;
+ const d=rest.find(c=>c!==b&&c.chroma>=10)??b;
+ const light=styleMode==='light',source=styleMode==='source';
+ let ink,bg;
+ if(source){
+  // Preserve sampled colors where contrast permits. Flat artwork and
+  // grayscale images use a tonal extension of their own palette.
+  const pale=a.tone<44;
+  const contrast=rest.filter(c=>Math.abs(c.tone-a.tone)>38&&(pale?c.tone>a.tone:c.tone<a.tone)).sort((x,y)=>pale?y.tone-x.tone:x.tone-y.tone)[0];
+  const baseColor=contrast?hexFromArgb(contrast.toInt()):toned(a,pale?96:5,.22);
+  const accents=rest.filter(c=>pale?c.tone<=60:c.tone>=40).slice(0,3);
+  ink=[toned(a,pale?19:57),hexFromArgb(a.toInt()),...accents.map(c=>hexFromArgb(c.toInt())),toned(b,pale?36:87)];
+  bg=[baseColor];
+ }else{
+  const tones=light?[25,40,32,48,20]:[54,74,82,68,91];
+  ink=[a,a,b,d,a].map((c,i)=>toned(c,tones[i],1.16));
+  bg=[toned(a,light?98:4,.21),toned(b,light?92:11,.29),toned(d,light?95:7,.24)];
+ }
+ const make=colors=>colors.map((v,i)=>[Math.round(i*100/Math.max(1,colors.length-1)),v]);
+ if(base.name!=='Image palette')previous={active:current(),base:clone(base)};
+ const theme=current('Image palette');theme.lines=make(ink);theme.surface=make(bg);
+ choose(theme);
+ for(const [i,btn] of [...$('palette').children].entries())btn.setAttribute('aria-pressed',i===lead);
+ for(const btn of document.querySelectorAll('[data-style]'))btn.setAttribute('aria-pressed',btn.dataset.style===styleMode);
+}
+async function usePhoto(file){
+ if(!file)return;
+ const version=++photoVersion;
+ $('imageError').textContent='';
+ if(!/^image\/(png|jpe?g|webp|avif|gif|bmp)$/i.test(file.type)){
+  $('imageError').textContent='Choose a PNG, JPEG, WebP, AVIF, GIF or BMP.';return;
+ }
+ const url=URL.createObjectURL(file);
+ try{
+  const img=new Image();img.src=url;await img.decode();
+  if(version!==photoVersion)return;
+  const samples=extract(img);
+  if(!previous||base.name!=='Image palette')previous={active:current(),base:clone(base)};
+  palette=samples;lead=0;
+  // Retain only a small preview in memory after color extraction.
+  const preview=document.createElement('canvas'),scale=Math.min(1,440/Math.max(img.naturalWidth,img.naturalHeight));
+  preview.width=Math.max(1,Math.round(img.naturalWidth*scale));preview.height=Math.max(1,Math.round(img.naturalHeight*scale));
+  preview.getContext('2d').drawImage(img,0,0,preview.width,preview.height);
+  $('photo').src=preview.toDataURL();$('photo').hidden=false;$('photoLabel').textContent='Replace image';
+  $('palette').replaceChildren();
+  palette.forEach((c,i)=>{
+   const btn=document.createElement('button'),hex=hexFromArgb(c.toInt());
+   btn.style.background=hex;btn.title=hex;btn.setAttribute('aria-label','Use '+hex+' as lead color');
+   btn.onclick=()=>{lead=i;imageDesign()};$('palette').append(btn);
+  });
+  $('imageSettings').hidden=false;imageDesign();
+ }catch(err){
+  if(version===photoVersion)$('imageError').textContent=err.message==='transparent'?'This image has no visible pixels. Try a different image.':'Could not read this image. Try a PNG or JPEG.';
+ }finally{URL.revokeObjectURL(url)}
+}
+$('dropImage').onclick=()=>$('photoInput').click();
+$('photoInput').onchange=e=>{usePhoto(e.target.files[0]);e.target.value=''};
+$('dropImage').ondragover=e=>{e.preventDefault();$('dropImage').classList.add('over')};
+$('dropImage').ondragleave=()=>$('dropImage').classList.remove('over');
+$('dropImage').ondrop=e=>{e.preventDefault();$('dropImage').classList.remove('over');usePhoto(e.dataTransfer.files[0])};
+for(const btn of document.querySelectorAll('[data-style]'))btn.onclick=()=>{styleMode=btn.dataset.style;imageDesign()};
+$('editImage').onclick=()=>{layer='lines';selected=0;refreshRamp();view('colors')};
+$('undoImage').onclick=()=>{
+ if(!previous)return;
+ ++photoVersion;if(base.name==='Image palette'){base=previous.base;apply(previous.active)}
+ previous=null;palette=[];
+ $('photo').removeAttribute('src');$('photo').hidden=true;$('photoLabel').textContent='Choose an image';
+ $('imageSettings').hidden=true;selected=0;refreshRamp();sync();list();remember();
+};
+
+fromLink();
+if(!new URLSearchParams(location.search).has('clean'))panel('tuning');else wake();
 </script>
 </html>
