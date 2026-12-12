@@ -71,16 +71,22 @@ h3{font-size:11px;text-transform:uppercase;letter-spacing:1.4px;font-weight:600;
 #feedback:not(:empty){font-size:12px;color:#d0fca0;padding-top:8px}
 dialog{pointer-events:auto;background:#171a16;color:white;border:1px solid #ffffff25;border-radius:20px;width:min(340px,88vw);padding:20px}
 dialog::backdrop{background:#0008}
-#themeName,#hex,#position{padding:9px;border:1px solid #ffffff25;border-radius:9px;background:#22261f;margin:0}
+#themeName,#hex,#baseHex,#position{padding:9px;border:1px solid #ffffff25;border-radius:9px;background:#22261f;margin:0}
 #themeName{margin-top:8px;width:100%}
-#hex{font:13px ui-monospace,monospace;width:86px;text-transform:uppercase}
+#hex,#baseHex{font:13px ui-monospace,monospace;width:86px;text-transform:uppercase}
 #position{width:59px;padding:8px 5px;text-align:center}
 #swatches{margin:14px 0;justify-content:flex-start}
 #swatches label{margin:0 0 0 auto;font-size:12px}
-#picker{appearance:none;width:44px;height:38px;padding:0;border:1px solid #fff5;border-radius:10px;overflow:hidden;cursor:pointer;background:none}
-#picker::-webkit-color-swatch-wrapper{padding:0}
-#picker::-webkit-color-swatch{border:none}
-#track{margin:22px 12px 12px;position:relative;touch-action:none;height:38px;cursor:crosshair}
+input[type=color]{appearance:none;width:44px;height:38px;padding:0;border:1px solid #fff5;border-radius:10px;overflow:hidden;cursor:pointer;background:none}
+input[type=color]::-webkit-color-swatch-wrapper{padding:0}
+input[type=color]::-webkit-color-swatch{border:none}
+#baseRow{margin:14px 0;padding-bottom:14px;border-bottom:1px solid #ffffff1a}
+#baseRow label{margin:0 auto 0 0}
+#foilToggle{gap:8px;justify-content:flex-start;margin:0;font-weight:500}
+#foilEnabled{accent-color:#c0fa68;margin:0;width:16px;height:16px;cursor:pointer}
+#foilHeader{min-height:32px}
+#layers #swap{flex:0 0 36px;min-width:36px;color:#c7f58e}
+#track{margin:12px 12px 10px;position:relative;touch-action:none;height:38px;cursor:crosshair}
 #ramp{height:23px;border-radius:7px;border:1px solid #ffffff38}
 #handles button{position:absolute;min-height:20px;min-width:20px;top:16px;transform:translateX(-50%);border:2px solid #fff;box-shadow:0 1px 4px black;cursor:grab;touch-action:none}
 #handles button[aria-pressed=true]{z-index:2;outline:2px solid #101310;box-shadow:0 0 0 4px #caff73}
@@ -151,12 +157,20 @@ button:disabled{opacity:.33;cursor:default}
 </div>
 </div>
 <div id="colors" hidden>
-<div class="seg" id="layers"><button id="lines">Lines</button><button id="surface">Background</button></div>
+<div class="seg" id="layers"><button id="lines">Lines</button>
+<button id="swap" title="Swap layers" aria-label="Swap layers"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h18l-5-5M21 16H3l5 5"/></svg></button>
+<button id="surface">Background</button></div>
+<div class="row" id="baseRow"><label id="baseLabel" for="basePicker">Line color</label><input id="basePicker" type="color"><input id="baseHex" aria-label="Base hex color" spellcheck="false" maxlength="7"></div>
+<div class="row" id="foilHeader">
+<label id="foilToggle"><input id="foilEnabled" type="checkbox" aria-controls="foilColors">Foil gradient</label>
+<button id="reverse" aria-label="Reverse foil gradient">Reverse foil</button>
+</div>
+<div id="foilColors">
 <div id="track"><div id="ramp"></div><div id="handles"></div></div>
 <div class="row"><button id="addStop">＋ Add stop</button><button id="removeStop">Remove stop</button></div>
 <div class="row" id="swatches"><input type="color" id="picker" aria-label="Stop color"><input id="hex" aria-label="Hex color" spellcheck="false" maxlength="7"><label for="position">Position</label><input type="number" id="position" min="0" max="100" aria-label="Position in percent">%</div>
-<p>Drag a stop or enter its position. Colors run from one end of the reflection to the other. The tones around 20% set the base color.</p>
-<div class="row tools"><button id="reverse">Reverse colors</button><button id="swap">Swap layers</button></div>
+<p id="stopHelp">Move an end stop inward for more of that color. At the edge, it starts fading immediately.</p>
+</div>
 </div>
 <div id="foil" hidden></div>
 <div id="motion" hidden><div id="motionInputs"></div>
@@ -200,8 +214,9 @@ button:disabled{opacity:.33;cursor:default}
 precision highp float;
 uniform highp sampler2D field;
 uniform vec2 res, offset, origin;
-uniform vec4 lineStops[10],bgStops[10];
-uniform int lineCount,bgCount;
+uniform highp sampler2D gradients;
+uniform vec3 lineBase,bgBase;
+uniform bool lineFoil,bgFoil;
 uniform float spread,angle,frequency;
 uniform float phase, sweep, zoom, thickness, holo, sparkle, flow;
 out vec4 frag;
@@ -257,25 +272,18 @@ vec3 random3(vec2 cell){
   n.x+=n.y*n.z; n.y+=n.z*n.x; n.z+=n.x*n.y;
   return vec3(n)/4294967296.;
 }
-vec3 dye(float hue,vec4 stops[10],int count){
- vec3 c=stops[0].rgb;
- // Overlap adjacent transitions so the slope stays smooth through each stop.
- float left=0.;
- for(int i=1;i<10;i++){
-  if(i>=count)break;
-  float a=stops[i-1].a,b=stops[i].a;
-  float right=0.;
-  if(i+1<count)right=min(.085,.45*min(b-a,stops[i+1].a-b));
-  c+=(stops[i].rgb-stops[i-1].rgb)*smoothstep(a-left,b+right,hue);
-  left=right;
- }
- return c;
-}
-vec3 foilColor(float base,float hue,float amount,vec4 stops[10],int count){
- if(count==1)return stops[0].rgb;
- vec3 a=dye(base,stops,count),b=dye(hue,stops,count);
+vec3 foilColor(vec3 a,float hue,float amount,float row){
+ float n=float(textureSize(gradients,0).x);
+ vec3 b=texture(gradients,vec2((.5+hue*(n-1.))/n,row)).rgb;
  // Let light from both pigments carry into the fade without a dark border.
  return mix(mix(a,b,amount),sqrt(mix(a*a,b*b,amount)),.55);
+}
+// Distance to the edge of the frame along a ray. Blend the two possible
+// intersections smoothly near corners so a rotating band has no sharp kink.
+float toEdge(vec2 pos,vec2 direction,vec2 halfSize){
+ vec2 d=(halfSize-pos*sign(direction))/max(abs(direction),vec2(.00001));
+ float s=min(d.x,d.y),r=s/max(d.x,d.y);
+ return s*inversesqrt(sqrt(1.+r*r*r*r));
 }
 void main(){
   float size=sqrt(res.x*res.y);
@@ -292,8 +300,9 @@ void main(){
   // Integrate both edges so very fine contours have fractional coverage.
   float band=smoothstep(-aa,aa,u+radius)-smoothstep(-aa,aa,u-radius);
   band=mix(band,2.*radius,smoothstep(.35,.85,slope));
-  vec3 black=bgStops[0].rgb;
-  if(bgCount==1&&band<.001){frag=vec4(black,1.);return;}
+  vec3 black=bgBase;
+  if(holo==0.||(!lineFoil&&!bgFoil)){frag=vec4(mix(black,lineBase,band),1.);return;}
+  if(!bgFoil&&band<.001){frag=vec4(black,1.);return;}
 
   // Pan the reflection across an optically shallow sheet. A periodic light
   // field makes the bands travel in one direction with no return jump.
@@ -330,15 +339,22 @@ void main(){
   float primary=bell((g-.04)/width)*fade;
   float secondary=bell((localX+.451)/(.13*sqrt(spread)))*(1.-smoothstep(1.5,3.,widthFactor))*fade;
   float reflected=bell((g+.028)/.082)+.48*secondary+.48*bell((g-.134)/.068);
-  // The reflection travels along axis, but its colors run along side.
-  // Curve the color transitions slightly toward the cooler end at the edges.
-  float hue=clamp(.5-1.04*along+.075*sin(t-.8)-.08*(1.-primary),0.,1.);
-  float base=.205+.04*power*sin(travel*7.60456+.49*cos(5.*v+t));
+  // Anchor both ends to the visible stripe. Only bend the interior, so
+  // neither end color can spread into the frame through clamping.
+  vec2 halfSize=.5*res*sheetScale/size;
+  float start=toEdge(pos,side,halfSize),end=toEdge(pos,-side,halfSize);
+  // Near a horizontal or vertical sweep, a ray can change which edge it
+  // hits in a single frame. Ease into the dominant screen coordinate there.
+  vec2 rate=abs(side)/halfSize;
+  vec2 edgeUV=.5-.5*pos*sign(side)/halfSize;
+  float straight=rate.x>rate.y?edgeUV.x:edgeUV.y;
+  float hue=mix(straight,start/(start+end),smoothstep(0.,.36,min(rate.x,rate.y)/max(rate.x,rate.y)));
+  hue+=hue*(1.-hue)*(.14*sin(t-.8)-.18*(1.-primary));
   float foilMix=power*mix(primary,1.,.25*secondary);
-  vec3 pigment=foilColor(base,hue,foilMix,lineStops,lineCount);
-  if(bgCount>1){
-   black=foilColor(base,hue,foilMix,bgStops,bgCount);
-   black*=.94+.06*power*cos(travel*7.60456+v)+.035*reflected*power;
+  vec3 pigment=foilColor(lineBase,hue,foilMix,.25);
+  if(bgFoil){
+   black=foilColor(bgBase,hue,foilMix,.75);
+   black*=1.+foilMix*(.06*cos(travel*7.60456+v)-.06+.035*reflected);
   }
   float gloss=.69+.13*align*align+.09*bevel+.102*power*cos(15.20912*travel);
   gloss+=holo*(.18*primary+.19*reflected-.085*bell((g-.265)/.135));
@@ -350,11 +366,12 @@ void main(){
   float textureGain=sparkle*power*light*(.105*grain+.038*ripple*dust.z);
   gloss+=textureGain;
   float polish=holo*(.14*flash*focus+.16*reflected*shoulder);
-  vec3 ink=pigment*(gloss+polish);
+  vec3 ink=pigment*mix(1.,gloss+polish,power);
   // Roll off the brightest reflections without washing out the dye.
   float peak=max(ink.r,max(ink.g,ink.b));
   if(peak>.91)ink*=(.91+.09*(1.-exp(-11.11*(peak-.91))))/peak;
-  frag=vec4(mix(black,clamp(ink,0.,1.),band),1.);
+  ink=mix(lineBase,ink,smoothstep(0.,.32,foilMix));
+  frag=vec4(mix(black,lineFoil?clamp(ink,0.,1.):lineBase,band),1.);
 }
 </script>
 <script>
@@ -633,36 +650,78 @@ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
 const $=id=>document.getElementById(id);
 const defaults={zoom:1,thickness:1,holo:.85,spread:1,sparkle:1,flow:1,speed:1,sweepSpeed:1,angle:0,frequency:1};
 const ramp=(str,positions)=>str.split(' ').map((hex,i,all)=>[positions?.[i]??Math.round(100*i/Math.max(1,all.length-1)),'#'+hex]);
-function preset(name,line,bg,options={},positions){
- return {name,lines:ramp(line,positions),surface:ramp(bg),settings:{...defaults,...options},offset:[0,0]};
+const clone=x=>JSON.parse(JSON.stringify(x));
+const rgb=hex=>[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255);
+const toHex=color=>'#'+color.map(c=>Math.round(Math.max(0,Math.min(1,c))*255).toString(16).padStart(2,'0')).join('');
+
+// Sample the same curve for the editor, new stops and the WebGL texture.
+// The outer colors hold only up to their handles, then fall away quickly.
+function gradient(stops){
+ const colors=stops.map(([,hex])=>rgb(hex));
+ return pos=>{
+  const color=colors[0].slice();
+  let left=0;
+  for(let i=1;i<stops.length;i++){
+   const a=stops[i-1][0],b=stops[i][0],last=i===stops.length-1;
+   const right=last?0:Math.min(8.5,.45*(b-a),.45*(stops[i+1][0]-b));
+   let t=Math.max(0,Math.min(1,(pos-a+left)/(b-a+left+right)));
+   if(i===1&&!last)t=1-(1-t)**3;
+   else if(i>1&&last)t=t**3;
+   else if(stops.length>2)t=t*t*(3-2*t);
+   for(let k=0;k<3;k++)color[k]+=(colors[i][k]-colors[i-1][k])*t;
+   left=right;
+  }
+  return color;
+ };
+}
+const layerKeys=['lines','surface'];
+// Older themes sampled the base near 20%. Capture that color once on import.
+function legacyColor(stops){
+ const i=stops.findIndex(([p])=>p>=20);
+ if(i<=0)return stops[i===0?0:stops.length-1][1];
+ const [a,x]=stops[i-1],[b,y]=stops[i],end=rgb(y);
+ return toHex(rgb(x).map((v,k)=>v+(end[k]-v)*(20-a)/(b-a)));
+}
+function preset(name,line,bg,baseLine,baseBg,options={},positions){
+ return {name,lines:ramp(line,positions),surface:ramp(bg),
+  baseColors:{lines:'#'+baseLine,surface:'#'+baseBg},
+  foilEnabled:{lines:true,surface:bg.includes(' ')},
+  settings:{...defaults,...options},offset:[0,0]};
 }
 const presets=[
- preset('Acid','087cff 04e337 25fb06 bcfb04 ffe305 ff9005 e95102','020303',{},[0,16,30,48,59,77,100]),
- preset('Warzone','da052c ff1644 fe0065 ff2544 ff4521','112287 233bb4 0830cb 411499 201578',{thickness:1.1,spread:1.45}),
- preset('Obsidian','060709 0b0b11 120d1c','313233 394356 17506a 524788 773955 504039',{spread:1.9,holo:1.05}),
- preset('Holo White','ffc0c1 fffbc0 92ffe8 9dc9ff eec4ff ffa8a1','d8dbe1 d5d7e2 e4dff2 d4e7ed',{spread:1.8,thickness:1.25}),
- preset('Lagoon','1373ff 09ebdc adffda aef7ff 9384ff','030e1c 041830 081c30',{spread:1.55,zoom:1.35}),
- preset('Ember','bd2624 ff5920 ff9c30 ffd770 ffefbc','15070b 240a0d 340a13',{thickness:1.25,zoom:1.15}),
- preset('Orchid','743eff da73ff ff95c2 ffd3b4 ffa7fc','100b23 1e0d32 280d25',{spread:1.35}),
- preset('Porcelain','111d4d 183d97 4476cc 1783a3','f6f4ee edf1fc f8f7ea',{zoom:1.45,thickness:.8,holo:.5})
+ preset('Acid','087cff 04e337 25fb06 bcfb04 ffe305 ff9005 e95102','020303','10dc24','020303',{},[0,16,30,48,59,77,100]),
+ preset('Warzone','da052c ff1644 fe0065 ff2544 ff4521','112287 233bb4 0830cb 411499 201578','e81739','1e36ac',{thickness:1.1,spread:1.45}),
+ preset('Obsidian','060709 0b0b11 120d1c','313233 394356 17506a 524788 773955 504039','08090c','394356',{spread:1.9,holo:1.05}),
+ preset('Holo White','ffc0c1 fffbc0 92ffe8 9dc9ff eec4ff ffa8a1','d8dbe1 d5d7e2 e4dff2 d4e7ed','fff5b8','d6d9e2',{spread:1.8,thickness:1.25}),
+ preset('Lagoon','1373ff 09ebdc adffda aef7ff 9384ff','030e1c 041830 081c30','0bcfdc','031225',{spread:1.55,zoom:1.35}),
+ preset('Ember','bd2624 ff5920 ff9c30 ffd770 ffefbc','15070b 240a0d 340a13','ec491e','1b080c',{thickness:1.25,zoom:1.15}),
+ preset('Orchid','743eff da73ff ff95c2 ffd3b4 ffa7fc','100b23 1e0d32 280d25','c563f5','160c29',{spread:1.35}),
+ preset('Porcelain','111d4d 183d97 4476cc 1783a3','f6f4ee edf1fc f8f7ea','153078','f2f3f4',{zoom:1.45,thickness:.8,holo:.5})
 ];
-const clone=x=>JSON.parse(JSON.stringify(x));
-let base=clone(presets[0]), settings={...defaults},offset=[0,0],lines=clone(base.lines),surface=clone(base.surface);
+let base=clone(presets[0]),settings,offset,lines,surface,baseColors,foilEnabled;
 let phase=0,sweepPhase=0,library=[],layer='lines',selected=0;
-const U=Object.fromEntries('res phase zoom thickness holo spread sparkle flow sweep offset origin angle frequency lineCount bgCount lineStops bgStops'.split(' ').map(n=>[n,gl.getUniformLocation(prog,n)]));
-function vectors(stops){
- const data=new Float32Array(40);
- stops.forEach(([pos,c],i)=>data.set([1,3,5].map(k=>parseInt(c.slice(k,k+2),16)/255).concat(pos/100),4*i));
- return data;
-}
+const U=Object.fromEntries('res phase zoom thickness holo spread sparkle flow sweep offset origin angle frequency lineBase bgBase lineFoil bgFoil gradients'.split(' ').map(n=>[n,gl.getUniformLocation(prog,n)]));
+const samples=501,colorsTexture=gl.createTexture();
+gl.activeTexture(gl.TEXTURE1);
+gl.bindTexture(gl.TEXTURE_2D,colorsTexture);
+gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
+gl.uniform1i(U.gradients,1);
 function upload(){
- gl.uniform1i(U.lineCount,lines.length);gl.uniform1i(U.bgCount,surface.length);
- gl.uniform4fv(U.lineStops,vectors(lines));gl.uniform4fv(U.bgStops,vectors(surface));
+ gl.uniform3fv(U.lineBase,rgb(baseColors.lines));gl.uniform3fv(U.bgBase,rgb(baseColors.surface));
+ gl.uniform1i(U.lineFoil,foilEnabled.lines);gl.uniform1i(U.bgFoil,foilEnabled.surface);
+ const data=new Float32Array(2*samples*4);
+ [lines,surface].forEach((stops,row)=>{
+  const sample=gradient(stops);
+  for(let i=0;i<samples;i++)data.set(sample(i*100/(samples-1)),4*(i+row*samples));
+ });
+ gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA16F,samples,2,0,gl.RGBA,gl.FLOAT,data);
 }
-function current(name=base.name){return clone({name,settings,offset,lines,surface})}
+function current(name=base.name){return clone({name,settings,offset,lines,surface,baseColors,foilEnabled})}
 function apply(theme){
- ({settings,offset,lines,surface}=clone(theme)); upload();
+ ({settings,offset,lines,surface,baseColors,foilEnabled}=clone(theme));upload();
 }
+apply(base);
 const controls=[
  ['holo','Holographic intensity',0,1.6],['spread','Holographic width',.15,2.35],
  ['frequency','Sweep frequency',.4,4],['sparkle','Foil grain',0,2],['angle','Sweep angle',-180,180],['sweepSpeed','Sweep speed',0,3],
@@ -670,20 +729,25 @@ const controls=[
 ];
 function checked(obj){
  if(!obj||typeof obj.name!=='string'||!obj.name.trim()||obj.name.length>40)throw Error('Invalid name');
- const t={name:obj.name.trim(),settings:{},offset:obj.offset};
+ const t={name:obj.name.trim(),settings:{},offset:obj.offset,baseColors:{},foilEnabled:{}};
  if(!Array.isArray(t.offset)||t.offset.length!==2||!t.offset.every(v=>Number.isFinite(v)&&Math.abs(v)<100))throw Error('Invalid pattern');
  for(const [k,,min,max] of controls){
   const v=k==='frequency'&&obj.settings[k]===undefined?1:obj.settings[k];
   if(!Number.isFinite(v)||v<min||v>max)throw Error('Invalid settings');
   t.settings[k]=v;
  }
- for(const k of ['lines','surface']){
+ for(const k of layerKeys){
   let last=-1;
   if(!Array.isArray(obj[k])||obj[k].length<1||obj[k].length>10)throw Error('Invalid ramp');
   t[k]=obj[k].map(([p,c])=>{
    if(!Number.isInteger(p)||p<=last||p>100||typeof c!=='string'||!/^#[0-9a-f]{6}$/i.test(c))throw Error('Invalid color');
    last=p;return [p,c];
   });
+  const original=presets.find(p=>p.name===t.name&&JSON.stringify(p[k])===JSON.stringify(t[k]));
+  const color=obj.baseColors===undefined?(original?.baseColors[k]??legacyColor(t[k])):obj.baseColors?.[k];
+  const enabled=obj.foilEnabled===undefined?(k==='lines'||t[k].length>1):obj.foilEnabled?.[k];
+  if(typeof color!=='string'||!/^#[0-9a-f]{6}$/i.test(color)||typeof enabled!=='boolean')throw Error('Invalid layer');
+  t.baseColors[k]=color;t.foilEnabled[k]=enabled;
  }
  return t;
 }
@@ -696,7 +760,9 @@ try{
   // Upgrade the old built-in Acid ramp without touching edited stops or saved copies.
   const oldAcid=ramp('04e03b 24fc06 d1ff04 ffe005 ff6905 ff1703',[0,28,50,59,79,98]);
   for(const theme of [base,active]){
-   if(theme.name==='Acid'&&JSON.stringify(theme.lines)===JSON.stringify(oldAcid))theme.lines=clone(presets[0].lines);
+   if(!saved.active.baseColors&&theme.name==='Acid'&&JSON.stringify(theme.lines)===JSON.stringify(oldAcid)){
+    theme.lines=clone(presets[0].lines);theme.baseColors.lines=presets[0].baseColors.lines;
+   }
   }
   apply(active);library=saved.library.map(checked);
  }
@@ -837,8 +903,15 @@ function thumbnails(){
 const stops=()=>layer==='lines'?lines:surface;
 function refreshRamp(rebuild=true){
  const s=stops();selected=Math.min(selected,s.length-1);
- for(const id of ['lines','surface'])$(id).setAttribute('aria-pressed',layer===id);
- $('ramp').style.background=s.length===1?s[0][1]:'linear-gradient(to right,'+s.map(([v,c])=>c+' '+v+'%').join(',')+')';
+ for(const id of layerKeys)$(id).setAttribute('aria-pressed',layer===id);
+ $('baseLabel').textContent=layer==='lines'?'Line color':'Background color';
+ $('baseHex').value=$('basePicker').value=baseColors[layer];
+ $('foilEnabled').checked=foilEnabled[layer];
+ $('reverse').hidden=$('foilColors').hidden=!foilEnabled[layer];
+ $('reverse').disabled=s.length===1;
+ $('stopHelp').textContent=s.length===1?'Add a stop to blend another color into the foil.':'Move an end stop inward for more of that color. At the edge, it starts fading immediately.';
+ const sample=gradient(s);
+ $('ramp').style.background='linear-gradient(to right,'+Array.from({length:101},(_,i)=>toHex(sample(i))).join(',')+')';
  if(rebuild)$('handles').replaceChildren();
  s.forEach(([pos,color],i)=>{
   let button=$('handles').children[i];
@@ -848,13 +921,16 @@ function refreshRamp(rebuild=true){
    button.onpointermove=e=>{if(button.hasPointerCapture(e.pointerId))moveStop(percent(e))};
    button.onclick=()=>{selected=i;refreshRamp(false)};
    button.onkeydown=e=>{
-    if(['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();selected=i;moveStop(s[i][0]+(e.key==='ArrowRight'?1:-1))}
+    const target={ArrowLeft:s[i][0]-1,ArrowRight:s[i][0]+1,Home:0,End:100}[e.key];
+    if(typeof target==='number'){e.preventDefault();selected=i;moveStop(target)}
    };
   }
   button.style.left=pos+'%';button.style.background=color;
   button.setAttribute('aria-label','Stop '+(i+1)+' at '+pos+'%');button.setAttribute('aria-pressed',i===selected);
  });
  $('hex').value=$('picker').value=s[selected][1];$('position').value=s[selected][0];
+ $('position').min=selected?s[selected-1][0]+1:0;
+ $('position').max=selected<s.length-1?s[selected+1][0]-1:100;
  $('removeStop').disabled=s.length<2;$('addStop').disabled=s.length>=10;
 }
 function changeColors(rebuild=true){
@@ -875,24 +951,33 @@ function addStop(at){
  const match=s.findIndex(v=>v[0]===at);
  if(match>=0){selected=match;refreshRamp(false);return}
  let i=s.findIndex(v=>v[0]>at);if(i<0)i=s.length;
- const a=s[i-1]||s[0],b=s[i]||s.at(-1),t=(at-a[0])/(b[0]-a[0]||1);
- const color=a===b?a[1]:'#'+[1,3,5].map(j=>Math.round((1-t)*parseInt(a[1].slice(j,j+2),16)+t*parseInt(b[1].slice(j,j+2),16)).toString(16).padStart(2,'0')).join('');
+ const color=toHex(gradient(s)(at));
  s.splice(i,0,[at,color]);selected=i;changeColors();
 }
 $('track').onclick=e=>{if(!e.target.closest('button'))addStop(percent(e))};
 $('addStop').onclick=()=>addStop();
 $('removeStop').onclick=()=>{if(stops().length>1){stops().splice(selected,1);changeColors()}};
 $('position').onchange=e=>moveStop(+e.target.value);
-$('picker').oninput=e=>{stops()[selected][1]=e.target.value;changeColors(false)};
-$('hex').oninput=e=>{
- if(/^#?[a-f0-9]{6}$/i.test(e.target.value)){
-  stops()[selected][1]='#'+e.target.value.slice(-6);changeColors(false);
- }
-};
-$('hex').onblur=()=>refreshRamp(false);
-for(const k of ['lines','surface'])$(k).onclick=()=>{layer=k;selected=0;refreshRamp()};
+function bindColor(picker,hex,set){
+ const edit=e=>{
+  if(!/^#?[a-f0-9]{6}$/i.test(e.target.value))return;
+  set('#'+e.target.value.slice(-6).toLowerCase());changeColors(false);
+ };
+ $(picker).oninput=$(hex).oninput=edit;
+ $(hex).onblur=()=>refreshRamp(false);
+}
+bindColor('picker','hex',color=>stops()[selected][1]=color);
+bindColor('basePicker','baseHex',color=>baseColors[layer]=color);
+$('foilEnabled').onchange=e=>{foilEnabled[layer]=e.target.checked;changeColors(false)};
+for(const k of layerKeys)$(k).onclick=()=>{layer=k;selected=0;refreshRamp()};
 $('reverse').onclick=()=>{const s=stops();s.reverse().forEach(v=>v[0]=100-v[0]);selected=s.length-1-selected;changeColors()};
-$('swap').onclick=()=>{[lines,surface]=[surface,lines];selected=0;changeColors()};
+$('swap').onclick=()=>{
+ [lines,surface]=[surface,lines];
+ for(const property of [baseColors,foilEnabled]){
+  [property.lines,property.surface]=[property.surface,property.lines];
+ }
+ selected=0;changeColors();
+};
 $('reset').onclick=()=>{phase=0;sweepPhase=0;choose(base)};
 $('shuffle').onclick=()=>{offset=[Math.random()*20,Math.random()*20];draw();remember()};
 function list(){
@@ -1042,15 +1127,16 @@ const home='https://colemundus.github.io/damascus-studio/';
 const slug=p=>p.name.toLowerCase().replaceAll(' ','-');
 const keys=['zoom','thickness','holo','spread','sparkle','flow','speed','sweepSpeed','angle','frequency'];
 function packTheme(theme){
- const raw=JSON.stringify([1,theme.name,keys.map(k=>theme.settings[k]),theme.offset,theme.lines,theme.surface]);
+ const raw=JSON.stringify([2,theme.name,keys.map(k=>theme.settings[k]),theme.offset,theme.lines,theme.surface,theme.baseColors,theme.foilEnabled]);
  return btoa(String.fromCharCode(...new TextEncoder().encode(raw))).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
 }
 function readTheme(code){
  if(!/^[a-zA-Z0-9_-]{10,2048}$/.test(code))throw Error();
  const raw=Uint8Array.from(atob(code.replaceAll('-','+').replaceAll('_','/')),c=>c.charCodeAt(0));
- const [version,name,values,offset,lines,surface]=JSON.parse(new TextDecoder().decode(raw));
- if(version!==1||!Array.isArray(values)||values.length!==keys.length)throw Error();
- return checked({name,settings:Object.fromEntries(keys.map((k,i)=>[k,values[i]])),offset,lines,surface});
+ const [version,name,values,offset,lines,surface,baseColors,foilEnabled]=JSON.parse(new TextDecoder().decode(raw));
+ if(![1,2].includes(version)||!Array.isArray(values)||values.length!==keys.length)throw Error();
+ if(version===2&&(!baseColors||!foilEnabled))throw Error();
+ return checked({name,settings:Object.fromEntries(keys.map((k,i)=>[k,values[i]])),offset,lines,surface,baseColors,foilEnabled});
 }
 function shareLink(){
  const code=packTheme(current()),original=presets.find(p=>packTheme(p)===code);
@@ -1129,6 +1215,8 @@ function imageDesign(){
  const make=colors=>colors.map((v,i)=>[Math.round(i*100/Math.max(1,colors.length-1)),v]);
  if(base.name!=='Image palette')previous={active:current(),base:clone(base)};
  const theme=current('Image palette');theme.lines=make(ink);theme.surface=make(bg);
+ theme.baseColors={lines:ink[1],surface:bg[0]};
+ theme.foilEnabled={lines:true,surface:bg.length>1};
  choose(theme);
  for(const [i,btn] of [...$('palette').children].entries())btn.setAttribute('aria-pressed',i===lead);
  for(const btn of document.querySelectorAll('[data-style]'))btn.setAttribute('aria-pressed',btn.dataset.style===styleMode);
