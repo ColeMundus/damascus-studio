@@ -217,7 +217,7 @@ uniform vec2 res, offset, origin;
 uniform highp sampler2D gradients;
 uniform vec3 lineBase,bgBase;
 uniform bool lineFoil,bgFoil;
-uniform float spread,angle,frequency;
+uniform float spread,angle,frequency,stripLength,stripOffset,endFade;
 uniform float phase, sweep, zoom, thickness, holo, sparkle, flow;
 out vec4 frag;
 // Catmull-Rom interpolation gives continuous tangents even in flat spots.
@@ -284,13 +284,6 @@ vec3 highlight(vec3 color,float light){
  float room=max(0.,1.-peak);
  return color*(1.+light*room/max(room+peak*light,.00001));
 }
-// Distance to the edge of the frame along a ray. Blend the two possible
-// intersections smoothly near corners so a rotating band has no sharp kink.
-float toEdge(vec2 pos,vec2 direction,vec2 halfSize){
- vec2 d=(halfSize-pos*sign(direction))/max(abs(direction),vec2(.00001));
- float s=min(d.x,d.y),r=s/max(d.x,d.y);
- return s*inversesqrt(sqrt(1.+r*r*r*r));
-}
 void main(){
   float size=sqrt(res.x*res.y);
   vec2 uv=(gl_FragCoord.xy+origin-res*.5)/size;
@@ -319,8 +312,17 @@ void main(){
   vec2 side=vec2(-axis.y,axis.x);
   vec3 V=normalize(vec3(-pos,2.3));
   float v=dot(pos,side);
-  vec2 span=res*sheetScale/(size*max(abs(side),vec2(.0001)));
-  float along=v/min(span.x,span.y);
+  // Project onto the stripe in canvas heights. The frame clips the stripe
+  // without rescaling its gradient as the sweep crosses a corner.
+  float along=dot(uv,side)*size/res.y;
+  float stripPos=.5-(along+stripOffset)/stripLength;
+  float tip=min(stripPos,1.-stripPos);
+  if(tip<=0.){frag=vec4(mix(black,lineBase,band),1.);return;}
+  float ends=smoothstep(0.,max(endFade,1./(stripLength*res.y)),tip);
+  // Let each end color show through its fade, without squeezing the middle
+  // of the gradient when the user chooses a very long fade.
+  float inset=min(.625*endFade,.065);
+  float hue=clamp((stripPos-inset)/(1.-2.*inset),0.,1.);
   // Bow both ends in the same direction and let the arc breathe with the sweep.
   float bow=along-.06*sin(t);
   float bend=(.38+.06*cos(t))*bow*bow/(1.+1.6*bow*bow)+.012*sin(4.*v+t);
@@ -345,18 +347,8 @@ void main(){
   float primary=bell((g-.04)/width)*fade;
   float secondary=bell((localX+.451)/(.13*sqrt(spread)))*(1.-smoothstep(1.5,3.,widthFactor))*fade;
   float reflected=bell((g+.028)/.082)+.48*secondary+.48*bell((g-.134)/.068);
-  // Anchor both ends to the visible stripe. Only bend the interior, so
-  // neither end color can spread into the frame through clamping.
-  vec2 halfSize=.5*res*sheetScale/size;
-  float start=toEdge(pos,side,halfSize),end=toEdge(pos,-side,halfSize);
-  // Near a horizontal or vertical sweep, a ray can change which edge it
-  // hits in a single frame. Ease into the dominant screen coordinate there.
-  vec2 rate=abs(side)/halfSize;
-  vec2 edgeUV=.5-.5*pos*sign(side)/halfSize;
-  float straight=rate.x>rate.y?edgeUV.x:edgeUV.y;
-  float hue=mix(straight,start/(start+end),smoothstep(0.,.36,min(rate.x,rate.y)/max(rate.x,rate.y)));
-  hue+=hue*(1.-hue)*(.14*sin(t-.8)-.18*(1.-primary));
-  float foilMix=power*mix(primary,1.,.25*secondary);
+  // Fade both pigment and highlights back to each layer's own base color.
+  float foilMix=power*mix(primary,1.,.25*secondary)*ends;
   if(bgFoil){
    black=highlight(foilColor(bgBase,hue,foilMix,.75),.035*foilMix*reflected);
   }
@@ -646,7 +638,8 @@ gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());
 gl.texImage2D(gl.TEXTURE_2D,0,gl.RG16F,512,512,0,gl.RG,gl.FLOAT,noise);
 gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
 const $=id=>document.getElementById(id);
-const defaults={zoom:1,thickness:1,holo:.85,spread:1,sparkle:1,flow:1,speed:1,sweepSpeed:1,angle:0,frequency:1};
+const stripDefaults={stripLength:.9,stripOffset:0,endFade:.08};
+const defaults={zoom:1,thickness:1,holo:.85,spread:1,sparkle:1,flow:1,speed:1,sweepSpeed:1,angle:0,frequency:1,...stripDefaults};
 const ramp=(str,positions)=>str.split(' ').map((hex,i,all)=>[positions?.[i]??Math.round(100*i/Math.max(1,all.length-1)),'#'+hex]);
 const clone=x=>JSON.parse(JSON.stringify(x));
 const rgb=hex=>[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255);
@@ -698,7 +691,8 @@ const presets=[
 ];
 let base=clone(presets[0]),settings,offset,lines,surface,baseColors,foilEnabled;
 let phase=0,sweepPhase=0,library=[],layer='lines',selected=0;
-const U=Object.fromEntries('res phase zoom thickness holo spread sparkle flow sweep offset origin angle frequency lineBase bgBase lineFoil bgFoil gradients'.split(' ').map(n=>[n,gl.getUniformLocation(prog,n)]));
+const shaderSettings=['zoom','thickness','holo','spread','sparkle','flow','angle','frequency',...Object.keys(stripDefaults)];
+const U=Object.fromEntries([...shaderSettings,'res','phase','sweep','offset','origin','lineBase','bgBase','lineFoil','bgFoil','gradients'].map(n=>[n,gl.getUniformLocation(prog,n)]));
 const samples=501,colorsTexture=gl.createTexture();
 gl.activeTexture(gl.TEXTURE1);
 gl.bindTexture(gl.TEXTURE_2D,colorsTexture);
@@ -720,17 +714,22 @@ function apply(theme){
  ({settings,offset,lines,surface,baseColors,foilEnabled}=clone(theme));upload();
 }
 apply(base);
-const controls=[
+const foilControls=[
  ['holo','Holographic intensity',0,1.6],['spread','Holographic width',.15,2.35],
- ['frequency','Sweep frequency',.4,4],['sparkle','Foil grain',0,2],['angle','Sweep angle',-180,180],['sweepSpeed','Sweep speed',0,3],
+ ['stripLength','Strip length',.1,2.5,.01],['stripOffset','Strip offset',-1,1,.01],['endFade','End fade',0,.5,.01],
+ ['frequency','Sweep frequency',.4,4],['sparkle','Foil grain',0,2],['angle','Sweep angle',-180,180,1],['sweepSpeed','Sweep speed',0,3]
+];
+const motionControls=[
  ['zoom','Scale',.55,3],['thickness','Line width',.45,2.5],['flow','Liquid motion',0,2],['speed','Flow speed',0,3]
 ];
+const controls=[...foilControls,...motionControls];
 function checked(obj){
  if(!obj||typeof obj.name!=='string'||!obj.name.trim()||obj.name.length>40)throw Error('Invalid name');
  const t={name:obj.name.trim(),settings:{},offset:obj.offset,baseColors:{},foilEnabled:{}};
  if(!Array.isArray(t.offset)||t.offset.length!==2||!t.offset.every(v=>Number.isFinite(v)&&Math.abs(v)<100))throw Error('Invalid pattern');
  for(const [k,,min,max] of controls){
-  const v=k==='frequency'&&obj.settings[k]===undefined?1:obj.settings[k];
+  const optional=k==='frequency'||k in stripDefaults;
+  const v=optional&&obj.settings[k]===undefined?defaults[k]:obj.settings[k];
   if(!Number.isFinite(v)||v<min||v>max)throw Error('Invalid settings');
   t.settings[k]=v;
  }
@@ -782,7 +781,7 @@ function draw(width=canvas.width,height=canvas.height,x=0,y=0){
  gl.uniform2f(U.res,width,height);
  gl.uniform1f(U.sweep,sweepPhase);gl.uniform2fv(U.offset,offset);
  gl.uniform1f(U.phase,phase);
- for(const k of ['zoom','thickness','holo','spread','sparkle','flow','angle','frequency'])gl.uniform1f(U[k],settings[k]);
+ for(const k of shaderSettings)gl.uniform1f(U[k],settings[k]);
  gl.drawArrays(gl.TRIANGLES,0,3);
 }
 function resize(){
@@ -873,9 +872,12 @@ function view(id){
 document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>view(b.dataset.view));
 view('themes');
 $('dismiss').onclick=()=>panel(null);
-for(const [i,[k,name,min,max]] of controls.entries()){
- $(i<6?'foil':'motionInputs').insertAdjacentHTML('beforeend',`<label for="${k}">${name}<output id="${k}Val"></output></label><input type="range" id="${k}" min="${min}" max="${max}" step="${k==='angle'?1:.05}">`);
- $(k).oninput=()=>{settings[k]=+$(k).value;sync();remember()};
+for(const [id,group] of [['foil',foilControls],['motionInputs',motionControls]]){
+ for(const [k,name,min,max,step=.05] of group){
+  $(id).insertAdjacentHTML('beforeend',`<label for="${k}">${name}<output id="${k}Val"></output></label><input type="range" id="${k}" min="${min}" max="${max}" step="${step}">`);
+  if(k==='endFade')$(id).insertAdjacentHTML('beforeend','<p>Length and offset use the canvas height. End fade blends both tips into the base color.</p>');
+  $(k).oninput=()=>{settings[k]=+$(k).value;sync();remember()};
+ }
 }
 function sync(){
  for(const k of Object.keys(defaults)){
@@ -1124,17 +1126,19 @@ document.onkeydown=e=>{
 const home='https://colemundus.github.io/damascus-studio/';
 const slug=p=>p.name.toLowerCase().replaceAll(' ','-');
 const keys=['zoom','thickness','holo','spread','sparkle','flow','speed','sweepSpeed','angle','frequency'];
+const themeKeys=[...keys,...Object.keys(stripDefaults)];
 function packTheme(theme){
- const raw=JSON.stringify([2,theme.name,keys.map(k=>theme.settings[k]),theme.offset,theme.lines,theme.surface,theme.baseColors,theme.foilEnabled]);
+ const raw=JSON.stringify([3,theme.name,themeKeys.map(k=>theme.settings[k]),theme.offset,theme.lines,theme.surface,theme.baseColors,theme.foilEnabled]);
  return btoa(String.fromCharCode(...new TextEncoder().encode(raw))).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
 }
 function readTheme(code){
  if(!/^[a-zA-Z0-9_-]{10,2048}$/.test(code))throw Error();
  const raw=Uint8Array.from(atob(code.replaceAll('-','+').replaceAll('_','/')),c=>c.charCodeAt(0));
  const [version,name,values,offset,lines,surface,baseColors,foilEnabled]=JSON.parse(new TextDecoder().decode(raw));
- if(![1,2].includes(version)||!Array.isArray(values)||values.length!==keys.length)throw Error();
- if(version===2&&(!baseColors||!foilEnabled))throw Error();
- return checked({name,settings:Object.fromEntries(keys.map((k,i)=>[k,values[i]])),offset,lines,surface,baseColors,foilEnabled});
+ const fields=version===3?themeKeys:keys;
+ if(![1,2,3].includes(version)||!Array.isArray(values)||values.length!==fields.length)throw Error();
+ if(version>=2&&(!baseColors||!foilEnabled))throw Error();
+ return checked({name,settings:Object.fromEntries(fields.map((k,i)=>[k,values[i]])),offset,lines,surface,baseColors,foilEnabled});
 }
 function shareLink(){
  const code=packTheme(current()),original=presets.find(p=>packTheme(p)===code);
