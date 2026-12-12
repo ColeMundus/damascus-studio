@@ -259,13 +259,23 @@ vec3 random3(vec2 cell){
 }
 vec3 dye(float hue,vec4 stops[10],int count){
  vec3 c=stops[0].rgb;
+ // Overlap adjacent transitions so the slope stays smooth through each stop.
+ float left=0.;
  for(int i=1;i<10;i++){
   if(i>=count)break;
-  float start=stops[i-1].a;
-  if(i>1)start-=min((start-stops[i-2].a)*.11,.03);
-  c=mix(c,stops[i].rgb,smoothstep(start,stops[i].a,hue));
+  float a=stops[i-1].a,b=stops[i].a;
+  float right=0.;
+  if(i+1<count)right=min(.085,.45*min(b-a,stops[i+1].a-b));
+  c+=(stops[i].rgb-stops[i-1].rgb)*smoothstep(a-left,b+right,hue);
+  left=right;
  }
  return c;
+}
+vec3 foilColor(float base,float hue,float amount,vec4 stops[10],int count){
+ if(count==1)return stops[0].rgb;
+ vec3 a=dye(base,stops,count),b=dye(hue,stops,count);
+ // Let light from both pigments carry into the fade without a dark border.
+ return mix(mix(a,b,amount),sqrt(mix(a*a,b*b,amount)),.55);
 }
 void main(){
   float size=sqrt(res.x*res.y);
@@ -294,10 +304,14 @@ void main(){
   vec2 side=vec2(-axis.y,axis.x);
   vec3 V=normalize(vec3(-pos,2.3));
   float v=dot(pos,side);
-  float bend=.024*sin(4.*v+t)+.009*cos(8.*v-2.*t);
+  vec2 span=res*sheetScale/(size*max(abs(side),vec2(.0001)));
+  float along=v/min(span.x,span.y);
+  // Bow both ends in the same direction and let the arc breathe with the sweep.
+  float bow=along-.06*sin(t);
+  float bend=(.38+.06*cos(t))*bow*bow/(1.+1.6*bow*bow)+.012*sin(4.*v+t);
   // Keep the band travel speed stable when changing the spacing.
   float travel=(dot(-V.xy,axis)*2.3+bend)*frequency+.263*t;
-  float x=(fract((travel-.18)/1.6524777358+.5)-.5)*1.6524777358;
+  float localX=(fract((travel-.22)/1.6524777358+.5)-.5)*1.6524777358;
   float edge=clamp(u/max(radius,.00001),-1.,1.);
   float align=dot(normal,axis);
   float bevel=edge*align;
@@ -307,29 +321,29 @@ void main(){
   float power=1.-exp(-holo*3.);
   // Compress the tails of overlapping bands to keep the periodic seam dark.
   float widthFactor=spread*frequency;
-  float localX=x-.04;
   float softLimit=max(0.,widthFactor-1.)*pow(abs(localX)/.76,4.);
   float g=.04+localX*(1.+softLimit)/widthFactor+.008*bevel+.003*grain*sparkle*power;
   float focus=bell((v-.32*sin(t+.7))/.69);
-  float primary=bell((g-.054)/.19);
-  float secondary=bell((x+.411)/(.087*sqrt(spread)))*(1.-smoothstep(1.5,3.,widthFactor));
-  float reflected=bell((g+.028)/.049)+.72*secondary+.6*bell((g-.134)/.027);
+  // The sweep moves toward negative localX. Its trailing edge fades more slowly.
+  float width=mix(.174,.267,smoothstep(-.11,.18,g));
+  float fade=1.-smoothstep(.55,.826,abs(localX));
+  float primary=bell((g-.04)/width)*fade;
+  float secondary=bell((localX+.451)/(.13*sqrt(spread)))*(1.-smoothstep(1.5,3.,widthFactor))*fade;
+  float reflected=bell((g+.028)/.082)+.48*secondary+.48*bell((g-.134)/.068);
   // The reflection travels along axis, but its colors run along side.
-  // Fit the ramp to the stripe's length through the center of the frame.
-  vec2 span=res*sheetScale/(size*max(abs(side),vec2(.0001)));
-  float hue=clamp(.5-1.09*v/min(span.x,span.y)+.09*sin(t-.8),0.,1.);
+  // Curve the color transitions slightly toward the cooler end at the edges.
+  float hue=clamp(.5-1.04*along+.075*sin(t-.8)-.08*(1.-primary),0.,1.);
   float base=.205+.04*power*sin(travel*7.60456+.49*cos(5.*v+t));
-  float mask=smoothstep(-.19,-.052,g)*(1.-smoothstep(.142,.27,g));
-  float foilMix=power*max(mask,.42*secondary);
-  vec3 pigment=mix(dye(base,lineStops,lineCount),dye(hue,lineStops,lineCount),foilMix);
+  float foilMix=power*mix(primary,1.,.25*secondary);
+  vec3 pigment=foilColor(base,hue,foilMix,lineStops,lineCount);
   if(bgCount>1){
-   black=mix(dye(base,bgStops,bgCount),dye(hue,bgStops,bgCount),foilMix);
+   black=foilColor(base,hue,foilMix,bgStops,bgCount);
    black*=.94+.06*power*cos(travel*7.60456+v)+.035*reflected*power;
   }
   float gloss=.69+.13*align*align+.09*bevel+.102*power*cos(15.20912*travel);
-  gloss+=holo*(.18*primary+.24*reflected-.23*bell((g-.216)/.061));
+  gloss+=holo*(.18*primary+.19*reflected-.085*bell((g-.265)/.135));
   float shoulder=bell((bevel-.49+.29*sin(7.60456*travel))/.28);
-  float flash=bell((g+.029)/.012)+.54*bell((g-.11)/.009);
+  float flash=bell((g+.029)/.031)+.45*bell((g-.11)/.025);
   // Foil texture modulates the pigment's reflectance. No additive point lights.
   float light=.22+.29*primary+.31*reflected+.16*focus;
   float ripple=cos(2.*t+6.2831853*dust.y);
