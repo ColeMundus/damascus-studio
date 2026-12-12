@@ -11,13 +11,13 @@ Click a preview to open its preset.
 
 | Acid | Warzone |
 | :-- | :-- |
-| [![Green foil on black](previews/acid.webp)](https://colemundus.github.io/damascus-studio/p/acid/) | [![Red contours on cobalt blue](previews/warzone.webp)](https://colemundus.github.io/damascus-studio/p/warzone/) |
+| [![Green foil on black](previews/acid.webp)](https://colemundus.github.io/damascus-studio/#preset=acid) | [![Red contours on cobalt blue](previews/warzone.webp)](https://colemundus.github.io/damascus-studio/#preset=warzone) |
 | **Obsidian** | **Holo White** |
-| [![Black lines on smoky iridescent metal](previews/obsidian.webp)](https://colemundus.github.io/damascus-studio/p/obsidian/) | [![Pastel reflections on pearl](previews/holo-white.webp)](https://colemundus.github.io/damascus-studio/p/holo-white/) |
+| [![Black lines on smoky iridescent metal](previews/obsidian.webp)](https://colemundus.github.io/damascus-studio/#preset=obsidian) | [![Pastel reflections on pearl](previews/holo-white.webp)](https://colemundus.github.io/damascus-studio/#preset=holo-white) |
 | **Lagoon** | **Ember** |
-| [![Turquoise on deep blue](previews/lagoon.webp)](https://colemundus.github.io/damascus-studio/p/lagoon/) | [![Amber on warm black](previews/ember.webp)](https://colemundus.github.io/damascus-studio/p/ember/) |
+| [![Turquoise on deep blue](previews/lagoon.webp)](https://colemundus.github.io/damascus-studio/#preset=lagoon) | [![Amber on warm black](previews/ember.webp)](https://colemundus.github.io/damascus-studio/#preset=ember) |
 | **Orchid** | **Porcelain** |
-| [![Orchid and pink on plum](previews/orchid.webp)](https://colemundus.github.io/damascus-studio/p/orchid/) | [![Blue lines on ivory](previews/porcelain.webp)](https://colemundus.github.io/damascus-studio/p/porcelain/) |
+| [![Orchid and pink on plum](previews/orchid.webp)](https://colemundus.github.io/damascus-studio/#preset=orchid) | [![Blue lines on ivory](previews/porcelain.webp)](https://colemundus.github.io/damascus-studio/#preset=porcelain) |
 
 ## Make it yours
 
@@ -27,7 +27,7 @@ Click a preview to open its preset.
 - **Motion** · Change the pattern, line weight, and flow. Set flow speed to zero to let the light move over a still design.
 - **Export** · Save a PNG or render an MP4. For a seamless loop at the default speeds, choose 52 seconds.
 
-**Copy link** shares a built-in preset or your custom settings. Preset links include matching social previews. Custom links use the Studio preview and include the theme name, colors and settings in the URL.
+**Copy link** shares a built-in preset or your custom settings. Custom links include the theme name, colors and settings in the URL.
 
 Saved themes stay in your browser. Save a copy before switching presets, or export a JSON file to use on another device.
 
